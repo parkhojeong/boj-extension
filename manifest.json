@@ -1,0 +1,58 @@
+{
+  "manifest_version": 3,
+  "name": "BOJ 제출 페이지 문제 패널",
+  "version": "1.6",
+  "description": "백준 제출 페이지 왼쪽에 문제를 띄우고, C/C++ 문법 검사·예제 실행과 사이트 전체 다크모드를 제공합니다.",
+  "permissions": [
+    "storage",
+    "offscreen"
+  ],
+  "action": {
+    "default_title": "BOJ 설정",
+    "default_popup": "options.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": false
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://www.acmicpc.net/*",
+        "https://acmicpc.net/*"
+      ],
+      "js": [
+        "dark.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://www.acmicpc.net/submit/*",
+        "https://acmicpc.net/submit/*"
+      ],
+      "js": [
+        "content.js",
+        "syntax-check.js",
+        "templates.js",
+        "draft.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://www.acmicpc.net/submit/*",
+        "https://acmicpc.net/submit/*"
+      ],
+      "js": [
+        "page-bridge.js"
+      ],
+      "world": "MAIN"
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}
