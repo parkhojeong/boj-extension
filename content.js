@@ -15,23 +15,6 @@
   });
   panel.textContent = '문제를 불러오는 중…';
 
-  const toggle = document.createElement('button');
-  Object.assign(toggle.style, {
-    position: 'fixed', top: '16px', zIndex: 100000,
-    padding: '6px 12px', border: '1px solid #999', borderRadius: '4px',
-    background: '#fff', cursor: 'pointer',
-  });
-
-  const setOpen = (open) => {
-    panel.style.display = open ? 'block' : 'none';
-    document.body.style.marginLeft = open ? WIDTH : '';
-    toggle.textContent = open ? '문제 숨기기' : '문제 보기';
-    // Open: pin to the panel's top-right corner. Closed: screen's top-left.
-    toggle.style.left = open ? WIDTH : '16px';
-    toggle.style.transform = open ? 'translateX(calc(-100% - 16px))' : '';
-  };
-  toggle.onclick = () => setOpen(panel.style.display === 'none');
-
   // BOJ's MathJax config adds each formula's TeX as hidden text (.mjx-copytext) so copying
   // keeps the source; the problem page's stylesheet hides it, the submit page's doesn't.
   const style = document.createElement('style');
@@ -39,8 +22,8 @@
     display: inline-block; position: absolute; top: 0; left: 0; width: 0; height: 0;
     opacity: 0; overflow: hidden; }`;
   document.head.append(style);
-  document.body.append(panel, toggle);
-  setOpen(true);
+  document.body.append(panel);
+  document.body.style.marginLeft = WIDTH;
 
   try {
     const res = await fetch(`/problem/${id}`, { credentials: 'include' });
@@ -51,7 +34,6 @@
     if (!body) throw new Error('문제 본문(#problem-body)을 찾지 못했습니다');
 
     const title = document.createElement('h2');
-    title.style.paddingRight = '110px'; // keep clear of the toggle button
     const link = document.createElement('a');
     link.href = `/problem/${id}`;
     link.target = '_blank';
