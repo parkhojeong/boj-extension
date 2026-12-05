@@ -7,6 +7,7 @@
   // BOJ sends X-Frame-Options: DENY, so an iframe stays blank.
   // Fetch the problem page instead and copy its body into a side panel.
   const panel = document.createElement('div');
+  panel.id = 'boj-problem-panel';
   Object.assign(panel.style, {
     position: 'fixed', top: 0, left: 0, width: WIDTH, height: '100vh',
     overflowY: 'auto', boxSizing: 'border-box', padding: '16px 20px',
@@ -31,6 +32,13 @@
   };
   toggle.onclick = () => setOpen(panel.style.display === 'none');
 
+  // BOJ's MathJax config adds each formula's TeX as hidden text (.mjx-copytext) so copying
+  // keeps the source; the problem page's stylesheet hides it, the submit page's doesn't.
+  const style = document.createElement('style');
+  style.textContent = `#boj-problem-panel .mjx-copytext {
+    display: inline-block; position: absolute; top: 0; left: 0; width: 0; height: 0;
+    opacity: 0; overflow: hidden; }`;
+  document.head.append(style);
   document.body.append(panel, toggle);
   setOpen(true);
 
@@ -55,7 +63,8 @@
     panel.replaceChildren(title, ...(info ? [document.importNode(info, true)] : []), bodyCopy);
 
     addLanguageSwitch(doc, bodyCopy, link, title);
-    loadMathJax();
+    // Formulas: page-bridge.js typesets the panel with the page's own MathJax.
+    document.dispatchEvent(new CustomEvent('boj-panel-typeset'));
   } catch (e) {
     panel.textContent = `문제를 불러오지 못했습니다: ${e.message}`;
   }
@@ -138,18 +147,5 @@
       if (preferred && langs.indexOf(preferred) !== start) select(preferred);
       markRemembered(problemLang);
     });
-  }
-
-  // Render formulas with the same MathJax setup the problem page uses.
-  function loadMathJax() {
-    const config = document.createElement('script');
-    config.src = 'https://storage.googleapis.com/gcs-boj-onlinejudgeassets-production/js/mathjax.js';
-    config.onload = () => {
-      const mj = document.createElement('script');
-      mj.async = true;
-      mj.src = 'https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js';
-      document.head.append(mj);
-    };
-    document.head.append(config);
   }
 })();
