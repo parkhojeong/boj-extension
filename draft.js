@@ -39,8 +39,6 @@
 
   // ------------------------------------------------------------ UI
 
-  const status = document.createElement('span');
-  Object.assign(status.style, { fontSize: '12px', color: '#888', marginRight: '4px' });
   const draftButton = document.createElement('button');
   draftButton.textContent = '임시저장 ▾';
   draftButton.title = '임시저장된 코드 불러오기';
@@ -54,8 +52,12 @@
   Object.assign(templateButton.style, {
     padding: '6px 12px', border: '1px solid #999', borderRadius: '4px', background: '#fff', cursor: 'pointer',
   });
-  document.getElementById('boj-panel-buttons')?.prepend(status, draftButton, templateButton);
-  const showSaved = (at) => { status.textContent = `임시저장됨 · ${timeText(at)}`; };
+  document.getElementById('boj-panel-buttons')?.prepend(draftButton, templateButton);
+  // The button shows how many drafts are kept; its tooltip, when the last one was saved.
+  const showSaved = (count, at) => {
+    draftButton.textContent = count ? `임시저장 (${count}) ▾` : '임시저장 ▾';
+    draftButton.title = at ? `임시저장된 코드 불러오기 · 마지막 저장 ${timeText(at)}` : '임시저장된 코드 불러오기';
+  };
 
   // Notice that fades out after `ms` (the countdown pauses while the mouse is over it).
   function toast(message, actions, ms = 15000) {
@@ -223,7 +225,7 @@
         [['불러오기', () => restore(latest.code, '임시저장을 불러왔어요')], ['닫기']]);
     }
   }
-  if (latest) showSaved(latest.at);
+  showSaved(drafts.length, latest?.at);
 
   // Templates (C / C++ only; edited in the extension settings).
   let templates = await loadBojTemplates();
@@ -281,7 +283,7 @@
       list = [...runs, ...autos].sort((a, b) => b.at - a.at);
       await chrome.storage.local.set({ [key]: list });
       await chrome.storage.local.remove(`draft:${id}`);
-      showSaved(entry.at);
+      showSaved(list.length, entry.at);
     });
     return saving;
   }
