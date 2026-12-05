@@ -239,6 +239,64 @@
     return wrap;
   };
 
+  // IDE-style console of a run that stopped abnormally: stdout as is, stderr in red, in the
+  // order they were written; then, as a native run would end, the raw error with its stack
+  // trace (frames jump to their line) and "Process finished with exit code ...".
+  // Exit codes/signals are what Linux would report for the same fault.
+  const SIGNALS = [
+    [/divide by zero|remainder by zero|integer overflow|unrepresentable/, 8, 'SIGFPE'],
+    [/unreachable/, 6, 'SIGABRT'],
+    [/./, 11, 'SIGSEGV'], // out-of-bounds memory, stack overflow, bad calls
+  ];
+  function consoleBlock(r, note, file) {
+    const wrap = document.createElement('div');
+    wrap.style.marginTop = '4px';
+    wrap.append(text(`콘솔 (출력 순서대로, stderr는 빨간색)${note}`, '#555'));
+    const pre = document.createElement('pre');
+    Object.assign(pre.style, {
+      margin: '2px 0 0', padding: '6px 8px', background: 'rgba(127,127,127,.12)', border: 'none',
+      borderRadius: '4px', maxHeight: '320px', overflow: 'auto', font: 'inherit',
+      whiteSpace: 'pre-wrap', wordBreak: 'break-all',
+    });
+    const add = (t, color, onclick) => {
+      const span = document.createElement('span');
+      span.textContent = t;
+      if (color) span.style.color = color;
+      if (onclick) {
+        Object.assign(span.style, { cursor: 'pointer', textDecoration: 'underline' });
+        span.title = '클릭하면 해당 줄로 이동';
+        span.onclick = onclick;
+      }
+      pre.append(span);
+    };
+    const parts = r.console?.length ? r.console
+      : [{ stream: 'stdout', text: r.stdout ?? '' }, { stream: 'stderr', text: r.stderr ?? '' }].filter((c) => c.text);
+    for (const c of parts) add(c.text, c.stream === 'stderr' ? '#c62828' : null);
+    const printed = parts.map((c) => c.text).join('');
+    if (printed && !printed.endsWith('\n')) add('\n');
+
+    const red = '#c62828';
+    if (r.trap) {
+      add(`${r.trap}\n`, red);
+      for (const f of r.where ?? []) {
+        add('    at ', red);
+        const label = `${f.func}${f.line ? ` (${file}:${f.line})` : ''}`;
+        add(label, red, f.line ? () => document.dispatchEvent(new CustomEvent('boj-panel-goto', { detail: { line: f.line, col: 1 } })) : null);
+        add(f.repeat ? `  … ${f.repeat - 1}번 더 반복${f.more ? ' (이후 생략)' : ''}\n` : '\n', red);
+      }
+    }
+    let exit;
+    if (r.timeout) exit = 'Process finished with exit code 137 (interrupted by signal 9:SIGKILL)';
+    else if (r.trap) {
+      const [, num, name] = SIGNALS.find(([re]) => re.test(r.trap));
+      exit = `Process finished with exit code ${128 + num} (interrupted by signal ${num}:${name})`;
+    } else exit = `Process finished with exit code ${r.exitCode}`;
+    add(`\n${exit}`, null);
+    wrap.append(pre);
+    requestAnimationFrame(() => { pre.scrollTop = pre.scrollHeight; });
+    return wrap;
+  }
+
   run.onclick = () => withCode(run, '실행 중…', async (lang, code, secs) => {
     // The problem's examples plus my own cases (custom-tests below). A case with an empty
     // expected output is just run and shown, not judged.
@@ -270,7 +328,10 @@
       let verdict;
       let good = false;
       if (r.timeout) verdict = `시간 초과 (${r.timeoutMs / 1000}초)`;
-      else if (r.error) verdict = r.error;
+      else if (r.error) {
+        const at = r.where?.find((f) => f.line);
+        verdict = r.error + (at ? ` · ${at.line}번째 줄` : '');
+      }
       else if (r.exitCode) verdict = `런타임 에러 (종료 코드 ${r.exitCode})`;
       else if (expected == null) { verdict = `실행 완료 · ${r.ms}ms`; good = true; }
       else if (normalize(out) === normalize(expected)) { verdict = `맞음 · ${r.ms}ms`; good = true; }
@@ -283,11 +344,18 @@
       const head = text(`${mark} ${samples[i].name}: ${verdict}`, expected == null && good ? '#555' : good ? '#2e7d32' : '#c62828');
       head.style.fontWeight = 'bold';
       box.append(head);
-      const cut = (truncated) => (truncated ? ' (64KB 넘어서 잘림)' : '');
+      const cut = (truncated) => (truncated ? ' (1MB 넘어서 잘림)' : '');
       const killed = r.timeout ? ' (멈출 때까지)' : '';
-      const mine = block(`내 출력${killed}${cut(r.stdoutTruncated)}`, out || '(출력 없음)');
-      // Input always; then output (passing) or expected vs mine side by side (failing).
       box.append(block('입력', samples[i].input));
+      if (r.timeout || r.error || r.exitCode) {
+        // Stopped abnormally: like an IDE, one console with everything printed (stdout and
+        // stderr in order) and how the process ended as its last line.
+        if (expected != null) box.append(block('기대 출력', expected));
+        box.append(consoleBlock(r, cut(r.stdoutTruncated || r.stderrTruncated), lang.cxx ? 'main.cpp' : 'main.c'));
+        return box;
+      }
+      const mine = block(`내 출력${cut(r.stdoutTruncated)}`, out || '(출력 없음)');
+      // Output (passing) or expected vs mine side by side (failing).
       if (expected != null && !good) {
         const pair = document.createElement('div');
         Object.assign(pair.style, { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' });

@@ -260,10 +260,10 @@
           const r = make('div', { display: 'flex', gap: '6px', padding: '2px 0', alignItems: 'baseline' });
           r.append(
             make('span', { width: '1em', color: st.color, fontSize: '12px', fontWeight: 'bold' }, { textContent: st.mark, title: st.label }),
-            make('a', { color: '#888', fontSize: '12px', minWidth: '3.6em' }, { href: `/problem/${p.num}`, textContent: p.num }),
+            // Number → problem page; title → submit page (which shows the problem on the left).
+            make('a', { color: '#888', fontSize: '12px', minWidth: '3.6em' }, { href: `/problem/${p.num}`, textContent: p.num, title: '문제 페이지로' }),
             make('a', { flex: '1', minWidth: '0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: st.text },
-              { href: `/problem/${p.num}`, textContent: p.title || `${p.num}번`, title: p.title }),
-            make('a', { color: '#999', fontSize: '12px' }, { href: `/submit/${p.num}`, textContent: '제출', title: '제출 페이지로' }),
+              { href: `/submit/${p.num}`, textContent: p.title || `${p.num}번`, title: `${p.title} (제출 페이지로)` }),
           );
           return r;
         }) : nested.length ? [] : [note('문제가 없거나 볼 수 없어요')]));

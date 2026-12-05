@@ -9,6 +9,9 @@ const shim = fetch(new URL('./clang/include/bits/stdc++.h', import.meta.url)).th
 // Large shadow stack for recursive solutions. The browser's own call-stack limit
 // still caps real recursion depth (roughly 10^4 frames); see run-worker.js.
 const STACK = '-Wl,-z,stack-size=67108864';
+// Export fflush so run-worker.js can write out buffered output after a crash
+// (otherwise "cout << x << ' '" printed before a runtime error is lost).
+const FLUSH = '-Wl,--export=fflush';
 
 async function clang(cxx, args, code) {
   const file = cxx ? 'main.cpp' : 'main.c';
@@ -43,7 +46,8 @@ const handlers = {
   },
 
   async compile({ code, cxx, std }) {
-    const args = [`-std=${std}`, '-O2', '-fno-color-diagnostics', '-ferror-limit=30', STACK, '-o', 'a.out'];
+    // -g: DWARF line table, used to point runtime errors at a source line (wasm-lines.js).
+    const args = [`-std=${std}`, '-O2', '-g', '-gdwarf-4', '-fno-color-diagnostics', '-ferror-limit=30', STACK, FLUSH, '-o', 'a.out'];
     if (cxx) args.push('-fno-exceptions');
     const r = await clang(cxx, args, code);
     const wasm = r.ok ? r.files?.['a.out'] : null;
