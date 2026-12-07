@@ -10,7 +10,7 @@ src/
   offscreen/                 컴파일·실행 (오프스크린 문서와 Worker)
     offscreen.js               요청 분기
     compiler.js                clang Worker 관리        → clang-worker.js
-    runner.js                  예제별 실행·시간 초과     → run-worker.js
+    runner.js                  예제별 실행·시간 초과     → run-worker.js (C / C++), python-worker.js (Python)
     dwarf-lines.js             DWARF 줄 정보 읽기
     stack-trace.js             런타임 에러 스택 → 소스 줄
   options/                   설정 팝업 (다크모드, 템플릿 편집)

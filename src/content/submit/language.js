@@ -2,19 +2,22 @@
 BOJ.language = (() => {
   const CPP = /^C\+\+\s*(\d\d)?/i;
   const C = /^C\s*(\d\d|2x)?(?![+#\w])/i;
+  const PYTHON = /^(Python 3|PyPy3)/i;
 
   const selectedName = () => document.querySelector('select[name="language"], select#language')
     ?.selectedOptions[0]?.textContent.trim() ?? '';
 
-  // clang settings for the selected language: { cxx, std, file, label }, or null when it
-  // is not C / C++.
-  function clang() {
+  // How to check and run the selected language in the browser, or null when it can't be:
+  //   { runtime: 'clang', cxx, std, file, label }   C / C++ (offscreen/clang-worker.js)
+  //   { runtime: 'python', file, label }            Python 3 / PyPy3 (offscreen/python-worker.js)
+  function runtime() {
     const name = selectedName();
-    if (!name) return { cxx: true, std: 'gnu++17', file: 'main.cpp', label: 'C++17 (언어 선택을 못 읽어 기본값)' };
+    if (!name) return { runtime: 'clang', cxx: true, std: 'gnu++17', file: 'main.cpp', label: 'C++17 (언어 선택을 못 읽어 기본값)' };
     const cpp = name.match(CPP);
-    if (cpp) return { cxx: true, std: `gnu++${cpp[1] ?? '98'}`, file: 'main.cpp', label: name };
+    if (cpp) return { runtime: 'clang', cxx: true, std: `gnu++${cpp[1] ?? '98'}`, file: 'main.cpp', label: name };
     const c = name.match(C);
-    if (c) return { cxx: false, std: `gnu${c[1] ?? '11'}`, file: 'main.c', label: name };
+    if (c) return { runtime: 'clang', cxx: false, std: `gnu${c[1] ?? '11'}`, file: 'main.c', label: name };
+    if (PYTHON.test(name)) return { runtime: 'python', file: 'Main.py', label: name };
     return null;
   }
 
@@ -26,5 +29,5 @@ BOJ.language = (() => {
     return null;
   }
 
-  return { clang, templateKind };
+  return { runtime, templateKind };
 })();

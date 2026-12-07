@@ -1,4 +1,4 @@
-// "예제 실행" button: compiles the editor's code, runs it on the problem's examples plus
+// "예제 실행" button: compiles (C / C++) or interprets (Python) the editor's code, runs it on the problem's examples plus
 // my own cases (custom-tests.js) and judges the output.
 BOJ.exampleRun = (() => {
   const { show, text, bold } = BOJ.resultBox;
@@ -32,20 +32,19 @@ BOJ.exampleRun = (() => {
   }
 
   const run = BOJ.toolbar.addButton('예제 실행', { key: "'", code: 'Quote' });
-  BOJ.codeJob.attach(run, '실행 중…', async (lang, code, secs) => {
+  BOJ.codeJob.attach(run, '실행 중…', async (lang, code, secs, request) => {
     const samples = await collectCases();
     if (samples.length === 0) {
       show([text('실행할 예제가 없습니다. "+ 예제"로 직접 추가해 보세요.', '#b26a00')]);
       return;
     }
-    const res = await chrome.runtime.sendMessage({
-      type: 'run-samples', code, cxx: lang.cxx, std: lang.std, inputs: samples.map((s) => s.input),
-    });
+    const res = await request('run-samples', { inputs: samples.map((s) => s.input) });
     // Keep a draft snapshot of every run (drafts.js), labeled with its result.
     const snapshot = (note) => document.dispatchEvent(new CustomEvent('boj-panel-snapshot', { detail: { code, note } }));
     if (!res.ok) {
-      snapshot('컴파일 에러');
-      show([bold(text(`✗ 컴파일 에러 · ${lang.label}`, '#c62828')), ...BOJ.diagnostics.render(res.output.trimEnd())]);
+      const failure = lang.runtime === 'python' ? '문법 오류' : '컴파일 에러';
+      snapshot(failure);
+      show([bold(text(`✗ ${failure} · ${lang.label}`, '#c62828')), ...BOJ.diagnostics.render(res.output.trimEnd())]);
       return;
     }
 

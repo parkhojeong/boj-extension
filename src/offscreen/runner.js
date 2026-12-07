@@ -1,26 +1,39 @@
-// Compiles a program and runs it once per input, each run in its own Worker (run-worker.js).
+// Runs a program once per input, each run in its own Worker: compiled C / C++
+// (run-worker.js) or Python (python-worker.js).
 import { callClang } from './compiler.js';
 import { stackMapper } from './stack-trace.js';
 
 const RUN_TIMEOUT_MS = 5000;
+const LOAD_TIMEOUT_MS = 30000; // for a runtime to load before the program starts
+const MAX_PARALLEL = 4; // Python runs at once: each one loads its own interpreter
 
 // One fresh Worker per run, so an infinite loop can be killed with terminate().
-function runOnce(module, input) {
+// The time limit counts from the worker's { started } message when it sends one (a
+// runtime that has to load first), otherwise from now.
+function runOnce(workerFile, payload, { waitForStart = false } = {}) {
   return new Promise((resolve) => {
-    const runner = new Worker(new URL('./run-worker.js', import.meta.url), { type: 'module' });
+    const runner = new Worker(new URL(workerFile, import.meta.url), { type: 'module' });
     // Output streamed so far; kept if the program has to be killed.
     // console: both streams interleaved in the order they were written, like an IDE console.
     const partial = { stdout: '', stderr: '', stdoutTruncated: false, stderrTruncated: false, console: [] };
-    const timer = setTimeout(() => {
+    const stop = (result) => {
       runner.terminate();
-      resolve({ timeout: true, timeoutMs: RUN_TIMEOUT_MS, ...partial });
-    }, RUN_TIMEOUT_MS);
+      resolve(result);
+    };
+    const limit = () => setTimeout(() => stop({ timeout: true, timeoutMs: RUN_TIMEOUT_MS, ...partial }), RUN_TIMEOUT_MS);
+    let timer = waitForStart
+      ? setTimeout(() => stop({ error: '실행 환경을 불러오지 못했습니다 (시간 초과)' }), LOAD_TIMEOUT_MS)
+      : limit();
     const finish = (result) => {
       clearTimeout(timer);
-      runner.terminate();
-      resolve({ ...result, console: partial.console });
+      stop({ ...result, console: partial.console });
     };
     runner.onmessage = ({ data }) => {
+      if (data.started) {
+        clearTimeout(timer);
+        timer = limit();
+        return;
+      }
       if (!data.chunk) return finish(data);
       partial[data.stream] += data.text;
       partial[`${data.stream}Truncated`] = data.truncated;
@@ -29,7 +42,7 @@ function runOnce(module, input) {
       else if (data.text) partial.console.push({ stream: data.stream, text: data.text });
     };
     runner.onerror = (e) => finish({ error: `실행기 오류: ${e.message}` });
-    runner.postMessage({ module, input });
+    runner.postMessage(payload);
   });
 }
 
@@ -39,7 +52,7 @@ export async function runSamples(msg) {
   if (!compiled.ok) return { ok: false, output: compiled.output };
   const module = await WebAssembly.compile(compiled.wasm);
   // All cases at once so timeouts don't add up.
-  const results = await Promise.all(msg.inputs.map((input) => runOnce(module, input)));
+  const results = await Promise.all(msg.inputs.map((input) => runOnce('./run-worker.js', { module, input })));
   // Runtime errors: turn the wasm stack into source lines ({ func, line }, innermost first).
   const where = stackMapper(new Uint8Array(compiled.wasm), msg.cxx ? 'main.cpp' : 'main.c');
   for (const r of results) {
@@ -49,4 +62,31 @@ export async function runSamples(msg) {
     delete r.stack;
   }
   return { ok: true, output: compiled.output, results };
+}
+
+// At most `limit` tasks at a time, results in order.
+async function pooled(items, limit, task) {
+  const results = new Array(items.length);
+  let next = 0;
+  const lane = async () => {
+    while (next < items.length) {
+      const i = next++;
+      results[i] = await task(items[i]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, lane));
+  return results;
+}
+
+const python = (payload) => runOnce('./python-worker.js', payload, { waitForStart: true });
+
+// msg: { code } -> { ok, output }
+export const checkPython = (msg) => python({ op: 'check', code: msg.code });
+
+// msg: { code, inputs } -> same shape as runSamples. A syntax error counts as a compile error.
+export async function runPythonSamples(msg) {
+  const results = await pooled(msg.inputs, MAX_PARALLEL, (input) => python({ op: 'run', code: msg.code, input }));
+  const broken = results.find((r) => r.compileError);
+  if (broken) return { ok: false, output: broken.compileError };
+  return { ok: true, output: '', results };
 }

@@ -1,16 +1,17 @@
 // A toolbar button that does something with the editor's code through the in-browser
-// compiler (문법 검사, 예제 실행). One job at a time: while one runs, all job buttons are
+// compiler or interpreter (문법 검사, 예제 실행). One job at a time: while one runs, all job buttons are
 // disabled.
 BOJ.codeJob = (() => {
   const { show, text } = BOJ.resultBox;
   const buttons = [];
 
   // Shared steps: language + code, busy state, loading hint, error report.
-  // work(lang, code, secs): lang from language.js; secs() = seconds elapsed so far.
+  // work(lang, code, secs, request): lang from language.js; secs() = seconds elapsed so
+  // far; request(type, extra) asks the offscreen document to check or run the code.
   async function run(button, busyText, work) {
-    const lang = BOJ.language.clang();
+    const lang = BOJ.language.runtime();
     if (!lang) {
-      show([text('C / C++ 언어만 지원합니다.', '#b26a00')]);
+      show([text('C / C++ / Python 3 언어만 지원합니다.', '#b26a00')]);
       return;
     }
     const code = await BOJ.page.getSource();
@@ -22,11 +23,14 @@ BOJ.codeJob = (() => {
     for (const b of buttons) b.disabled = true;
     BOJ.toolbar.setLabel(button, busyText);
     const slow = setTimeout(() => {
-      show([text('컴파일러를 불러오는 중입니다… (처음 한 번은 몇 초 걸려요)')]);
+      show([text('실행 환경을 불러오는 중입니다… (처음 한 번은 몇 초 걸려요)')]);
     }, 800);
     const started = performance.now();
+    const request = (type, extra) => chrome.runtime.sendMessage({
+      type, code, runtime: lang.runtime, cxx: lang.cxx, std: lang.std, ...extra,
+    });
     try {
-      await work(lang, code, () => ((performance.now() - started) / 1000).toFixed(1));
+      await work(lang, code, () => ((performance.now() - started) / 1000).toFixed(1), request);
     } catch (e) {
       show([text(`실행하지 못했습니다: ${e.message}`, '#c62828')]);
     } finally {
