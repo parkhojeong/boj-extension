@@ -22,56 +22,27 @@ Windows/Linux에서는 `⌘` 대신 `Ctrl`입니다.
 2. 크롬에서 `chrome://extensions`를 열고 오른쪽 위 **개발자 모드**를 켭니다.
 3. **압축해제된 확장 프로그램 로드**를 누르고 이 폴더를 선택합니다.
 
-## 구조
+## 제한사항
 
-빌드 과정 없이 그대로 로드합니다. 콘텐츠 스크립트는 모듈 하나가 파일 하나이고, 전역 네임스페이스 `BOJ`에 자신을 등록합니다. 로드 순서는 `manifest.json`에 적힌 순서입니다.
+문법 검사와 예제 실행은 BOJ 서버의 GCC가 아니라 브라우저 안의 clang(WebAssembly)으로 돌아갑니다. 그래서 여기서 맞아도 BOJ에서 틀릴 수 있고, 반대도 가능합니다.
 
-```
-manifest.json
-src/
-  shared/templates.js        코드 템플릿 기본값·불러오기 (제출 페이지와 설정이 함께 사용)
-  background/                서비스 워커: 요청을 오프스크린 문서로 전달
-  offscreen/                 컴파일·실행 (오프스크린 문서와 Worker)
-    offscreen.js               요청 분기
-    compiler.js                clang Worker 관리        → clang-worker.js
-    runner.js                  예제별 실행·시간 초과     → run-worker.js
-    dwarf-lines.js             DWARF 줄 정보 읽기
-    stack-trace.js             런타임 에러 스택 → 소스 줄
-  options/                   설정 팝업 (다크모드, 템플릿 편집)
-  content/
-    dark-mode.js             다크모드
-    common/dom.js            DOM 도우미, BOJ 네임스페이스
-    submit/                  제출 페이지
-      problem.js               문제 번호, 문제 페이지·예제 불러오기
-      page-bridge.js           페이지 월드(src/page)와 주고받는 이벤트
-      language.js              선택한 제출 언어
-      problem-panel.js         문제 패널             + problem-language.js (언어 전환)
-      toolbar.js               오른쪽 아래 버튼 줄·단축키
-      result-box.js            결과 상자             + diagnostics.js (컴파일러 출력)
-      code-job.js              컴파일러를 쓰는 버튼의 공통 흐름
-      syntax-check.js          문법 검사
-      example-run.js           예제 실행·채점        + run-report.js (결과 표시)
-      custom-tests.js          추가 예제 저장        + custom-tests-editor.js (편집 창)
-      draft-store.js           임시저장 저장소       + draft-menu.js (목록·미리보기)
-      code-template.js         템플릿 버튼
-      drafts.js                열 때 복원, 자동 저장, 실행 스냅샷
-      toast.js                 알림
-    workbook/                문제집 창 (모든 페이지)
-      store.js, groups.js      저장소, 그룹 목록
-      sources.js, results.js   문제집 페이지 읽기, 내 채점 결과
-      widgets.js, workbook-row.js, panel.js   화면
-  page/                      페이지 월드(MAIN)에서 도는 스크립트
-    mathjax.js, editor.js, comment-toggle.js
-clang/, vendor/              서드파티 (아래)
-```
+### 공통
 
-## 한계
+- C / C++만 지원합니다. 템플릿도 C / C++만 있고, 나머지 기능은 언어와 상관없이 쓸 수 있습니다.
+- 32비트(wasm32) 환경이라 `long`과 포인터가 4바이트입니다 (BOJ는 8바이트). 큰 수는 `long long`을 쓰세요.
+- 브라우저 실행 환경 한계로 재귀 깊이는 약 1만 단계까지입니다. 깊은 재귀는 BOJ에서 통과해도 여기서는 멈출 수 있습니다.
+- 실행 시간은 BOJ와 다르게 나오고, 메모리 제한은 확인하지 않습니다. 시간 초과는 문제의 제한과 상관없이 5초입니다.
 
-- 예제 실행은 브라우저 안의 clang(libc++, wasm32)을 쓰므로 BOJ의 GCC와 드물게 결과가 다를 수 있습니다 (`long`이 4바이트, GCC 전용 헤더 없음).
-- 브라우저 실행 환경 한계로 재귀 깊이는 약 1만 단계까지입니다.
-- 예제 실행에서는 C++ 예외(`try`/`throw`)를 쓸 수 없습니다.
+### C++
+
+- 표준 라이브러리가 GCC의 libstdc++가 아니라 libc++입니다. `<ext/pb_ds/...>` 같은 GCC 전용 헤더는 없습니다 (`<bits/stdc++.h>`는 대체 헤더로 지원).
+- 예제 실행에서는 예외(`try`/`throw`)를 쓸 수 없습니다. 문법 검사에는 영향이 없습니다.
 
 ## 서드파티
 
 - `clang/`: [YoWASP Clang](https://github.com/YoWASP/clang) (`@yowasp/clang` 21.1.4-3) — LLVM/Clang, Apache License 2.0 with LLVM Exceptions. `clang/include/bits/stdc++.h`는 이 확장이 추가한 대체 헤더입니다.
 - `vendor/wasi-shim.js`: [@bjorn3/browser_wasi_shim](https://github.com/bjorn3/browser_wasi_shim) 0.4.2 번들 — MIT OR Apache-2.0.
+
+## 개발
+
+코드 구조는 [docs/structure.md](docs/structure.md)에 있습니다.
