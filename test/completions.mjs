@@ -4,6 +4,8 @@
 const BITS = '#include <bits/stdc++.h>\nusing namespace std;\n';
 const main = (body) => `${BITS}int main() {\n${body}\n}\n`;
 
+const java = (body) => `import java.io.*;\nimport java.util.*;\n\npublic class Main {\n    public static void main(String[] args) throws IOException {\n        ${body}\n    }\n}\n`;
+
 export default [
   { name: 'vector-members', language: 'C++17', code: main('    vector<int> v;\n    v.|'),
     expect: ['push_back', 'pop_back', 'size', 'empty', 'begin', 'end', 'back', 'clear', 'resize', 'emplace_back'], absent: ['push', 'first'] },
@@ -25,5 +27,43 @@ export default [
   { name: 'c-string-functions', language: 'C11', code: '#include <stdio.h>\n#include <string.h>\nint main(void) {\n    strl|\n}\n', expect: ['strlen'] },
   { name: 'c-struct', language: 'C11', code: '#include <stdio.h>\nstruct point { int x, y; };\nint main(void) {\n    struct point p;\n    p.|\n}\n', expect: ['x', 'y'] },
   { name: 'not-for-python', language: 'Python 3', code: 'import sys\nsys.|', expect: null },
-  { name: 'not-for-java', language: 'Java 11', code: 'public class Main {\n    public static void main(String[] args) {\n        System.|\n    }\n}\n', expect: null },
+  // Java
+  { name: 'java-system-out', language: 'Java 11', code: java('System.out.|'), expect: ['println', 'print', 'printf'] },
+  { name: 'java-static-class', language: 'Java 11', code: java('Math.|'), expect: ['max', 'min', 'abs', 'sqrt', 'pow'], absent: ['toString'] },
+  { name: 'java-integer-static', language: 'Java 11', code: java('int n = Integer.p|'), expect: ['parseInt'] },
+  { name: 'java-string', language: 'Java 11', code: java('String s = "abc";\n        s.|'), expect: ['length', 'charAt', 'substring', 'split', 'equals', 'toCharArray'], absent: ['valueOf'] },
+  { name: 'java-string-literal', language: 'Java 11', code: java('int n = "abc".|'), expect: ['length'] },
+  { name: 'java-list', language: 'Java 11', code: java('List<Integer> list = new ArrayList<>();\n        list.|'), expect: ['add', 'get', 'size', 'isEmpty', 'contains', 'remove', 'stream', 'forEach', 'sort'] },
+  { name: 'java-list-element', language: 'Java 11', code: java('List<String> names = new ArrayList<>();\n        names.get(0).|'), expect: ['length', 'charAt'] },
+  { name: 'java-map', language: 'Java 11', code: java('Map<String, Integer> count = new HashMap<>();\n        count.|'), expect: ['put', 'get', 'getOrDefault', 'containsKey', 'entrySet', 'keySet', 'values', 'merge'] },
+  { name: 'java-map-entry-loop', language: 'Java 11', code: java('Map<String, Integer> count = new HashMap<>();\n        for (Map.Entry<String, Integer> e : count.entrySet()) {\n            e.|\n        }'), expect: ['getKey', 'getValue'] },
+  { name: 'java-map-get-value-type', language: 'Java 11', code: java('Map<String, List<Integer>> g = new HashMap<>();\n        g.get("a").|'), expect: ['add', 'size'] },
+  { name: 'java-deque-var', language: 'Java 11', code: java('var dq = new ArrayDeque<Integer>();\n        dq.|'), expect: ['offerLast', 'pollFirst', 'peekFirst', 'push', 'pop', 'isEmpty'] },
+  { name: 'java-priority-queue', language: 'Java 11', code: java('PriorityQueue<int[]> pq = new PriorityQueue<>((x, y) -> x[0] - y[0]);\n        pq.|'), expect: ['offer', 'poll', 'peek', 'add', 'isEmpty', 'size'] },
+  { name: 'java-array', language: 'Java 11', code: java('int[][] grid = new int[3][4];\n        int m = grid[0].|'), expect: ['length'] },
+  { name: 'java-array-of-lists', language: 'Java 11', code: java('List<Integer>[] adj = new ArrayList[5];\n        adj[1].|'), expect: ['add', 'size'] },
+  { name: 'java-buffered-reader', language: 'Java 11', code: java('BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        String line = br.|'), expect: ['readLine', 'read', 'close'] },
+  { name: 'java-string-tokenizer', language: 'Java 11', code: java('StringTokenizer st = new StringTokenizer("1 2");\n        st.|'), expect: ['nextToken', 'hasMoreTokens', 'countTokens'] },
+  { name: 'java-scanner', language: 'Java 11', code: java('Scanner sc = new Scanner(System.in);\n        int n = sc.|'), expect: ['nextInt', 'nextLong', 'next', 'nextLine', 'hasNext', 'hasNextInt'] },
+  { name: 'java-string-builder-chain', language: 'Java 11', code: java('StringBuilder sb = new StringBuilder();\n        sb.append(1).append("x").|'), expect: ['append', 'toString', 'reverse', 'length'] },
+  { name: 'java-readline-chain', language: 'Java 11', code: java('BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        String[] parts = br.readLine().|'), expect: ['split', 'trim'] },
+  { name: 'java-split-result', language: 'Java 11', code: java('String[] parts = "a b".split(" ");\n        parts[0].|'), expect: ['length', 'equals'] },
+  { name: 'java-new-expression', language: 'Java 11', code: java('int n = new ArrayList<Integer>().|'), expect: ['size'] },
+  { name: 'java-arrays-collections', language: 'Java 11', code: java('Arrays.|'), expect: ['sort', 'fill', 'asList', 'toString', 'stream', 'binarySearch'] },
+  { name: 'java-user-class-fields', language: 'Java 11', code: 'import java.util.*;\npublic class Main {\n    static class Node implements Comparable<Node> {\n        int to;\n        long cost;\n        Node(int to, long cost) { this.to = to; this.cost = cost; }\n        public int compareTo(Node o) { return Long.compare(cost, o.cost); }\n        long doubled() { return cost * 2; }\n    }\n    public static void main(String[] args) {\n        Node node = new Node(1, 2);\n        node.|\n    }\n}\n', expect: ['to', 'cost', 'doubled', 'compareTo', 'hashCode'] },
+  { name: 'java-user-class-in-collection', language: 'Java 11', code: 'import java.util.*;\npublic class Main {\n    static class Node { int to; long cost; }\n    public static void main(String[] args) {\n        PriorityQueue<Node> pq = new PriorityQueue<>();\n        pq.poll().|\n    }\n}\n', expect: ['to', 'cost'] },
+  { name: 'java-record', language: 'Java 11', code: 'import java.util.*;\npublic class Main {\n    record Point(int x, int y) {}\n    public static void main(String[] args) {\n        Point p = new Point(1, 2);\n        p.|\n    }\n}\n', expect: ['x', 'y'] },
+  { name: 'java-this-and-fields', language: 'Java 11', code: 'import java.util.*;\npublic class Main {\n    static int[] parent;\n    static List<Integer> order = new ArrayList<>();\n    static int find(int x) {\n        order.|\n        return x;\n    }\n}\n', expect: ['add', 'size'] },
+  { name: 'java-own-method-result', language: 'Java 11', code: 'import java.util.*;\npublic class Main {\n    static List<String> words() { return new ArrayList<>(); }\n    public static void main(String[] args) {\n        words().|\n    }\n}\n', expect: ['add', 'size'] },
+  { name: 'java-parameter', language: 'Java 11', code: 'import java.util.*;\npublic class Main {\n    static int solve(Deque<Integer> stack, String text) {\n        return text.|\n    }\n}\n', expect: ['length', 'charAt'] },
+  { name: 'java-shadowing-scope', language: 'Java 11', code: 'import java.util.*;\npublic class Main {\n    static void a() { String value = ""; }\n    static void b() {\n        List<Integer> value = new ArrayList<>();\n        value.|\n    }\n}\n', expect: ['add'], absent: ['charAt'] },
+  { name: 'java-names-locals', language: 'Java 11', code: java('int visitedCount = 0;\n        long visitedSum = 0;\n        vis|'), expect: ['visitedCount', 'visitedSum'] },
+  { name: 'java-names-classes', language: 'Java 11', code: java('Str|'), expect: ['String', 'StringBuilder', 'StringTokenizer'], first: 'String' },
+  { name: 'java-names-own-methods', language: 'Java 11', code: 'import java.util.*;\npublic class Main {\n    static int[] parent;\n    static int findRoot(int x) { return x; }\n    public static void main(String[] args) {\n        fi|\n    }\n}\n', expect: ['findRoot', 'final'] },
+  { name: 'java-method-reference', language: 'Java 11', code: java('int[] a = Arrays.stream("1 2".split(" ")).mapToInt(Integer::p|'), expect: ['parseInt'] },
+  { name: 'java-not-after-number', language: 'Java 11', code: java('double d = 3.|'), expect: [] , absent: ['length'] },
+  { name: 'java-unfinished-code', language: 'Java 11', code: 'import java.util.*;\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> list = new ArrayList<>();\n        if (list.|\n        for (int i = 0; i <\n', expect: ['isEmpty', 'size'] },
+  { name: 'java-garbage-does-not-break', language: 'Java 11', code: 'class { ) ] <<< new . ( "unterminated\n  int[ x = ;; }}}} foo(.|', expect: [] },
+  { name: 'java-lambda-parameter-unknown', language: 'Java 11', code: java('List<String> names = new ArrayList<>();\n        names.forEach(n -> n.|'), expect: [] },
+  { name: 'not-for-kotlin', language: 'Kotlin (JVM)', code: 'fun main() {\n    println("x".|\n}\n', expect: null },
 ];

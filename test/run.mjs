@@ -26,7 +26,7 @@ import EDITOR from './editor.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const CASES = join(ROOT, 'test', 'cases');
-const LANGUAGES = { 'main.c': 'C11', 'main.cpp': 'C++17', 'main.py': 'Python 3', 'Main.java': 'Java 11' };
+const LANGUAGES = { 'main.c': 'C11', 'main.cpp': 'C++17', 'main.py': 'Python 3', 'Main.java': 'Java 11', 'Main.kt': 'Kotlin (JVM)' };
 const filter = process.argv[2] ?? '';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 

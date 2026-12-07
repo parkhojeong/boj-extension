@@ -121,7 +121,7 @@ export default [
   } },
   { name: 'toggle-only-for-supported-languages', async run(t, check) {
     check(await t.toggleVisible(), 'C++에서는 자동완성 버튼이 보여야 함');
-    for (const [language, visible] of [['Python 3', false], ['C11', true], ['Java 11', false], ['C++17', true]]) {
+    for (const [language, visible] of [['Python 3', false], ['C11', true], ['Java 11', true], ['Kotlin (JVM)', false], ['C++17', true]]) {
       await t.language(language);
       await t.sleep(800);
       check(await t.toggleVisible() === visible, `${language}에서는 자동완성 버튼이 ${visible ? '보여야' : '보이지 않아야'} 함`);
@@ -138,9 +138,26 @@ export default [
     await t.code('import sys\n');
     await t.type('sys.');
     check(await t.list(1500) === null, 'Python에서는 목록이 뜨지 않아야 함');
-    await t.language('Java 11');
-    await t.code('public class Main {\n    ');
+    await t.language('Kotlin (JVM)');
+    await t.code('fun main() {\n    ');
     await t.type('System.');
-    check(await t.list(1500) === null, 'Java에서는 목록이 뜨지 않아야 함');
+    check(await t.list(1500) === null, 'Kotlin에서는 목록이 뜨지 않아야 함');
+  } },
+  { name: 'java', async run(t, check) {
+    await t.language('Java 11');
+    await t.code('import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n        List<Integer> numbers = new ArrayList<>();\n        ');
+    await t.type('numbers.');
+    check(has(await t.list(), 'add', 'size', 'get'), 'numbers. 뒤에 List 멤버가 떠야 함');
+    await t.type('ad');
+    await t.sleep(200);
+    await t.key('Enter');
+    check(await t.lastLine() === '        numbers.add', `Enter로 add가 들어가야 함: ${JSON.stringify(await t.lastLine())}`);
+    await t.type('(1);');
+    await t.key('Enter');
+    await t.type('numbers.forEach(x -');
+    await t.type('>');
+    check(await t.list(700) === null, '람다의 -> 뒤에서는 열리지 않아야 함');
+    await t.type(' System.out.pr');
+    check(has(await t.list(), 'println', 'printf'), 'System.out.pr에서 println이 떠야 함');
   } },
 ];
