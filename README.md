@@ -1,4 +1,4 @@
-# BOJ Problem Panel
+# boj-extension
 
 백준(acmicpc.net) 제출 페이지를 편하게 만들어 주는 크롬 확장입니다.
 
