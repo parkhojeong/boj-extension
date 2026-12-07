@@ -34,15 +34,20 @@ src/
       code-template.js         템플릿 버튼
       drafts.js                열 때 복원, 자동 저장, 실행 스냅샷
       toast.js                 알림
+      autocomplete.js          자동완성 요청을 컴파일러로 전달 (C / C++)
     workbook/                문제집 창 (모든 페이지)
       store.js, groups.js      저장소, 그룹 목록
       sources.js, results.js   문제집 페이지 읽기, 내 채점 결과
       widgets.js, workbook-row.js, panel.js   화면
   page/                      페이지 월드(MAIN)에서 도는 스크립트
     mathjax.js, editor.js, comment-toggle.js
+    autocomplete.js            자동완성 목록 (편집기에서 열고 고르기)
 test/
   run.mjs                    예제 실행 종단 테스트 (헤드리스 Chromium + 가짜 BOJ 페이지)
   cases/<이름>/              문제 유형별 예제(N.in, N.out)와 언어별 풀이
+  completions.mjs            자동완성 케이스 (어디서 무엇이 나와야 하는지)
+  editor.mjs                 편집기에 입력해 자동완성 목록·토글 확인
+  vendor/codemirror/         테스트 페이지용 CodeMirror 5
 clang/, vendor/              서드파티
 ```
 

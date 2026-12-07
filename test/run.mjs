@@ -3,11 +3,16 @@
 // test/cases/ through the 예제 실행 button, as a user would.
 //
 //   node test/run.mjs [filter]      filter: part of "case/file", e.g. "bfs" or "Main.java"
+//                                   ("completion": what code completion offers,
+//                                    "editor": the completion list in the editor)
 //
 // A case is a folder:
 //   1.in, 1.out, 2.in, ...   the problem's examples
 //   Main.java, main.py, main.cpp, main.c   solutions; each must get every example right
 //   expect.txt               optional: instead, the result must match this regular expression
+//
+// Code completion is tested the same way: test/completions.mjs lists what must be offered
+// where, test/editor.mjs types into the editor and checks the list that opens.
 //
 // Needs Node 22+ and a Chromium that can load unpacked extensions (branded Chrome cannot):
 // set CHROME_PATH, or install one with `npx playwright install chromium`.
@@ -16,6 +21,8 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import COMPLETIONS from './completions.mjs';
+import EDITOR from './editor.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const CASES = join(ROOT, 'test', 'cases');
@@ -50,23 +57,24 @@ const cases = readdirSync(CASES, { withFileTypes: true }).filter((d) => d.isDire
     solutions: files.filter((f) => LANGUAGES[f] && `${d.name}/${f}`.includes(filter)).map((f) => ({ file: f, code: read(f) })),
   };
 }).filter((c) => c.solutions.length);
-if (!cases.length) {
+const completions = COMPLETIONS.filter((c) => `completion/${c.name}`.includes(filter));
+const editorTests = EDITOR.filter((t) => `editor/${t.name}`.includes(filter));
+if (!cases.length && !completions.length && !editorTests.length) {
   console.error(`"${filter}"에 맞는 테스트가 없습니다.`);
   process.exit(1);
 }
 
 // ---- fake BOJ pages: /submit/<n> and /problem/<n> for the n-th case (from 1000)
 const escapeHtml = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-const SUBMIT = `<!doctype html><html><head><meta charset="utf-8"><title>제출</title></head><body>
+// The submit page gets a real CodeMirror 5 editor (test/vendor/codemirror), as on BOJ.
+const vendored = (file) => readFileSync(join(ROOT, 'test', 'vendor', 'codemirror', file), 'utf8').replaceAll('</script', '<\\/script');
+const SUBMIT = `<!doctype html><html><head><meta charset="utf-8"><title>제출</title><style>${vendored('codemirror.css')}</style></head><body>
 <select id="language" name="language">${Object.values(LANGUAGES).map((l) => `<option>${l}</option>`).join('')}</select>
-<div class="CodeMirror"></div><textarea id="source" name="source"></textarea>
-<script>
-(() => { let value = ''; const handlers = [];
-document.querySelector('.CodeMirror').CodeMirror = {
-  getValue: () => value, setValue: (v) => { value = v; handlers.forEach((h) => h()); },
-  on: (_name, h) => handlers.push(h), focus() {}, setCursor() {}, scrollIntoView() {},
-}; })();
-</script></body></html>`;
+<textarea id="source" name="source"></textarea>
+<script>${vendored('codemirror.js')}</script>
+<script>${vendored('clike.js')}</script>
+<script>CodeMirror.fromTextArea(document.getElementById('source'), { mode: 'text/x-c++src', lineNumbers: true, indentUnit: 4 });</script>
+</body></html>`;
 const problemPage = (c) => `<!doctype html><html><head><meta charset="utf-8"></head><body>
 <span id="problem_title">${c.name}</span>
 <table id="problem-info"><tr><td>2 초</td><td>128 MB</td></tr></table>
@@ -76,7 +84,7 @@ ${c.examples.map((e, i) => `<pre id="sample-input-${i + 1}">${escapeHtml(e.input
 </div><script>var problem_lang = 0;</script></body></html>`;
 function page(url) {
   const m = /^\/(submit|problem)\/(\d+)$/.exec(new URL(url).pathname);
-  const c = m && cases[m[2] - 1000];
+  const c = m && (cases[m[2] - 1000] ?? (m[2] === '999' ? { name: 'completion', examples: [] } : null));
   return c ? (m[1] === 'submit' ? SUBMIT : problemPage(c)) : null;
 }
 
@@ -178,6 +186,112 @@ for (const [i, c] of cases.entries()) {
       failed++;
       if (c.expect) console.log(`    기대: /${c.expect.source}/`);
       console.log(result.split('\n').filter((l) => l.trim()).slice(0, 40).map((l) => `    ${l}`).join('\n'));
+    }
+  }
+}
+
+// ---- code completion: ask the way the editor does (page/autocomplete.js) and check the names
+if (completions.length) {
+  await send('Page.navigate', { url: 'https://www.acmicpc.net/submit/999' });
+  await until(`${BUTTONS}.length`, 30000);
+  await sleep(500);
+  for (const [i, c] of completions.entries()) {
+    const at = c.code.indexOf('|');
+    const before = c.code.slice(0, at);
+    const word = /[A-Za-z0-9_]*$/.exec(before)[0];
+    const lineStart = before.lastIndexOf('\n') + 1;
+    const detail = {
+      id: i + 1, code: c.code.replace('|', ''), prefix: word,
+      line: before.split('\n').length, col: before.length - word.length - lineStart + 1,
+      member: /(?:\.|->|::)\s*$/.test(before.slice(0, before.length - word.length)),
+    };
+    const started = Date.now();
+    await evaluate(`document.querySelector('#language').selectedIndex = ${Object.values(LANGUAGES).indexOf(c.language)}`);
+    const names = await evaluate(`new Promise((resolve) => {
+      const onResult = (e) => {
+        if (e.detail.id !== ${detail.id}) return;
+        document.removeEventListener('boj-panel-complete-result', onResult);
+        resolve(e.detail.items && e.detail.items.map((item) => item.name));
+      };
+      document.addEventListener('boj-panel-complete-result', onResult);
+      document.dispatchEvent(new CustomEvent('boj-panel-complete-request', { detail: ${JSON.stringify(detail)} }));
+      setTimeout(() => resolve('(1분 안에 답이 없음)'), 60000);
+    })`);
+    const problems = [];
+    if (c.expect === null) {
+      if (names !== null) problems.push(`완성이 없어야 하는데 나옴: ${JSON.stringify(names).slice(0, 200)}`);
+    } else if (!Array.isArray(names)) {
+      problems.push(`완성 목록이 없음: ${names}`);
+    } else {
+      for (const name of c.expect) if (!names.includes(name)) problems.push(`없음: ${name}`);
+      for (const name of c.absent ?? []) if (names.includes(name)) problems.push(`나오면 안 됨: ${name}`);
+      if (c.first && names[0] !== c.first) problems.push(`첫 항목이 ${c.first}가 아니라 ${names[0]}`);
+      if (problems.length) problems.push(`목록: ${names.slice(0, 30).join(' ')}`);
+    }
+    total++;
+    console.log(`${problems.length ? '✗' : '✓'} completion/${c.name} (${((Date.now() - started) / 1000).toFixed(1)}s)`);
+    if (problems.length) {
+      failed++;
+      console.log(problems.map((p) => `    ${p}`).join('\n'));
+    }
+  }
+}
+
+// ---- the completion list in the editor: real key presses, then look at the page
+if (editorTests.length) {
+  await send('Page.navigate', { url: 'https://www.acmicpc.net/submit/999' });
+  await until(`${BUTTONS}.length`, 30000);
+  await sleep(500);
+  const CM = `document.querySelector('.CodeMirror').CodeMirror`;
+  const LIST = `[...document.body.children].find((d) => d.style.zIndex === '10000' && d.style.display === 'block')`;
+  const KEYS = { Enter: 13, Tab: 9, Escape: 27, ArrowDown: 40, ArrowUp: 38, Backspace: 8, ' ': 32 };
+  const tools = {
+    sleep,
+    language: (name) => evaluate(`document.querySelector('#language').selectedIndex = ${Object.values(LANGUAGES).indexOf(name)}`),
+    // Replace the code and put the cursor at its end.
+    async code(text) {
+      await evaluate(`${CM}.setValue(${JSON.stringify(text)}); ${CM}.focus(); ${CM}.setCursor(${CM}.lineCount(), 0)`);
+      await sleep(100);
+    },
+    async type(text) {
+      for (const ch of text) {
+        await send('Input.insertText', { text: ch });
+        await sleep(30);
+      }
+    },
+    // key('Enter'), key(' ', { ctrl: true })
+    async key(name, { ctrl = false } = {}) {
+      for (const type of ['rawKeyDown', 'keyUp']) {
+        await send('Input.dispatchKeyEvent', { type, key: name, code: name === ' ' ? 'Space' : name, windowsVirtualKeyCode: KEYS[name], modifiers: ctrl ? 2 : 0 });
+      }
+      await sleep(50);
+    },
+    // The open list: { names, selected } once it shows (waits up to `ms`), else null.
+    async list(ms = 8000) {
+      await until(LIST, ms);
+      return evaluate(`(() => { const list = ${LIST}; if (!list) return null; const rows = [...list.children];
+        const name = (row) => /^[A-Za-z0-9_]+/.exec(row.children[0].textContent)[0];
+        return { names: rows.map(name), selected: name(rows.find((row) => row.style.background)) }; })()`);
+    },
+    lastLine: () => evaluate(`${CM}.getLine(${CM}.lastLine())`),
+    toggle: () => evaluate(`${BUTTONS}.find((b) => b.textContent.startsWith('자동완성')).click()`).then(() => sleep(400)),
+    toggleLabel: () => evaluate(`${BUTTONS}.find((b) => b.textContent.startsWith('자동완성')).textContent`),
+    toggleVisible: () => evaluate(`${BUTTONS}.find((b) => b.textContent.startsWith('자동완성')).style.display !== 'none'`),
+  };
+  for (const test of editorTests) {
+    const started = Date.now();
+    let problem = null;
+    try {
+      await tools.language('C++17');
+      await test.run(tools, (ok, message) => { if (!ok) problem ??= message; });
+    } catch (e) {
+      problem = `(테스트 오류) ${e.message}`;
+    }
+    total++;
+    console.log(`${problem ? '✗' : '✓'} editor/${test.name} (${((Date.now() - started) / 1000).toFixed(1)}s)`);
+    if (problem) {
+      failed++;
+      console.log(`    ${problem}`);
     }
   }
 }

@@ -1,4 +1,4 @@
-// Routes syntax-check / example-run requests from the submit page to the offscreen document.
+// Routes syntax-check / example-run / code-completion requests from the submit page to the offscreen document.
 let creating = null;
 
 async function ensureOffscreen() {
@@ -12,7 +12,7 @@ async function ensureOffscreen() {
 }
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  if (!['syntax-check', 'run-samples'].includes(msg?.type) || msg.target) return;
+  if (!['syntax-check', 'run-samples', 'complete'].includes(msg?.type) || msg.target) return;
   ensureOffscreen()
     .then(() => chrome.runtime.sendMessage({ ...msg, target: 'offscreen' }))
     .then(sendResponse, (e) => sendResponse({ ok: false, output: `시작하지 못했습니다: ${e.message}` }));

@@ -5,7 +5,11 @@ import { runSamples, checkPython, runPythonSamples, checkJava, runJavaSamples } 
 
 // msg.runtime (content/submit/language.js) -> how to answer each request type.
 const RUNTIMES = {
-  clang: { 'syntax-check': (msg) => callClang('check', msg), 'run-samples': runSamples },
+  clang: {
+    'syntax-check': (msg) => callClang('check', msg),
+    'run-samples': runSamples,
+    complete: (msg) => callClang('complete', msg),
+  },
   python: { 'syntax-check': checkPython, 'run-samples': runPythonSamples },
   java: { 'syntax-check': checkJava, 'run-samples': runJavaSamples },
 };

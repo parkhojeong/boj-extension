@@ -1,7 +1,10 @@
-// Settings popup: dark mode switch and the code template editor.
-const box = document.getElementById('dark');
-chrome.storage.sync.get({ dark: false }, ({ dark }) => { box.checked = dark; });
-box.addEventListener('change', () => chrome.storage.sync.set({ dark: box.checked }));
+// Settings popup: switches (dark mode, code completion) and the code template editor.
+// Each switch is a checkbox whose id is its chrome.storage.sync key.
+for (const [key, initial] of Object.entries({ dark: false, autocomplete: true })) {
+  const box = document.getElementById(key);
+  chrome.storage.sync.get({ [key]: initial }, (stored) => { box.checked = stored[key]; });
+  box.addEventListener('change', () => chrome.storage.sync.set({ [key]: box.checked }));
+}
 
 // Code templates: saved as you type into chrome.storage.sync "templates".
 (async () => {

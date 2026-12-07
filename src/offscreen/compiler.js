@@ -1,6 +1,7 @@
 // The clang Worker (clang-worker.js): started on demand, one shared instance.
-// It holds a lot of memory once loaded, so it is dropped after a few idle minutes.
-const IDLE_MS = 3 * 60 * 1000;
+// It holds a lot of memory once loaded, so it is dropped after some idle minutes (not too
+// few: code completion gets slow again each time, see clang-worker.js).
+const IDLE_MS = 10 * 60 * 1000;
 let worker = null;
 let idleTimer = null;
 let nextId = 0;
@@ -23,8 +24,9 @@ function getWorker() {
   return worker;
 }
 
-// op: 'check' | 'complete' | 'compile' (see clang-worker.js). Never rejects.
-export function callClang(op, { code, cxx, std }) {
+// op: 'check' | 'complete' | 'compile' (see clang-worker.js); request: its fields
+// ({ code, cxx, std, ... }). Never rejects.
+export function callClang(op, { code, cxx, std, line, col, prefix, member }) {
   clearTimeout(idleTimer);
   return new Promise((resolve) => {
     const id = nextId++;
@@ -34,6 +36,6 @@ export function callClang(op, { code, cxx, std }) {
         idleTimer = setTimeout(() => { worker?.terminate(); worker = null; }, IDLE_MS);
       }
     });
-    getWorker().postMessage({ id, op, code, cxx, std });
+    getWorker().postMessage({ id, op, code, cxx, std, line, col, prefix, member });
   });
 }
