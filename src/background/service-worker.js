@@ -4,7 +4,7 @@ let creating = null;
 async function ensureOffscreen() {
   if (await chrome.offscreen.hasDocument()) return;
   creating ??= chrome.offscreen.createDocument({
-    url: 'offscreen.html',
+    url: 'src/offscreen/offscreen.html',
     reasons: ['WORKERS'],
     justification: 'Run the WebAssembly C/C++ compiler and compiled programs in Workers.',
   }).finally(() => { creating = null; });

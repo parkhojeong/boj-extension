@@ -4,7 +4,7 @@
 // Output is also streamed to the page as it is written ({ chunk }), so that what a
 // program printed before being killed for a timeout is not lost: debug prints matter
 // most exactly when a program hangs.
-import { WASI, File, OpenFile, ConsoleStdout } from './vendor/wasi-shim.js';
+import { WASI, File, OpenFile, ConsoleStdout } from '../../vendor/wasi-shim.js';
 
 const LIMIT = 1024 * 1024; // per stream; beyond this output is dropped and marked truncated
 
@@ -35,7 +35,7 @@ self.onmessage = async ({ data: { module, input } }) => {
   let error = null;
   let stack = null;
   let trap = null;
-  Error.stackTraceLimit = 50; // stack trace shown on runtime errors (wasm-lines.js)
+  Error.stackTraceLimit = 50; // stack trace shown on runtime errors (stack-trace.js)
   let instance = null;
   try {
     instance = await WebAssembly.instantiate(module, { wasi_snapshot_preview1: wasi.wasiImport });

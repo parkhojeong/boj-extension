@@ -1,0 +1,46 @@
+// Runs in the page's own JS world (manifest "world": "MAIN"), where the CodeMirror editor
+// lives. Answers the content scripts' requests (content/submit/page-bridge.js).
+(() => {
+  const editor = () => document.querySelector('.CodeMirror')?.CodeMirror;
+  const textarea = () => document.querySelector('textarea#source, textarea[name="source"]');
+
+  // Hand over the current source code.
+  document.addEventListener('boj-panel-get-source', () => {
+    const source = editor()?.getValue() ?? textarea()?.value ?? null;
+    document.dispatchEvent(new CustomEvent('boj-panel-source', { detail: source }));
+  });
+
+  // Replace the editor contents (restoring a draft, applying a template).
+  document.addEventListener('boj-panel-set-source', (e) => {
+    const cm = editor();
+    if (cm) cm.setValue(e.detail);
+    else if (textarea()) textarea().value = e.detail;
+  });
+
+  // Move the editor cursor to a position (a diagnostic, a stack frame).
+  document.addEventListener('boj-panel-goto', (e) => {
+    const cm = editor();
+    if (!cm) return;
+    const { line, col } = e.detail;
+    cm.focus();
+    cm.setCursor({ line: line - 1, ch: Math.max(0, col - 1) });
+    cm.scrollIntoView(null, 120);
+  });
+
+  // Report edits (debounced) so they can be autosaved.
+  (async () => {
+    let cm = editor();
+    for (let i = 0; i < 50 && !cm; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      cm = editor();
+    }
+    if (!cm) return;
+    let timer = null;
+    cm.on('change', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        document.dispatchEvent(new CustomEvent('boj-panel-code-changed', { detail: cm.getValue() }));
+      }, 500);
+    });
+  })();
+})();

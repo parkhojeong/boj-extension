@@ -1,10 +1,11 @@
+// Settings popup: dark mode switch and the code template editor.
 const box = document.getElementById('dark');
 chrome.storage.sync.get({ dark: false }, ({ dark }) => { box.checked = dark; });
 box.addEventListener('change', () => chrome.storage.sync.set({ dark: box.checked }));
 
 // Code templates: saved as you type into chrome.storage.sync "templates".
 (async () => {
-  const templates = await loadBojTemplates();
+  const templates = await BOJ.templates.load();
   for (const kind of ['cpp', 'c']) {
     const area = document.getElementById(`tpl-${kind}`);
     const saved = document.getElementById(`saved-${kind}`);
@@ -21,7 +22,7 @@ box.addEventListener('change', () => chrome.storage.sync.set({ dark: box.checked
     };
     area.addEventListener('input', save);
     document.querySelector(`[data-reset="${kind}"]`).onclick = () => {
-      area.value = BOJ_TEMPLATES[kind];
+      area.value = BOJ.templates.DEFAULTS[kind];
       save();
     };
   }

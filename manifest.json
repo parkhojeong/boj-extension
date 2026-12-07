@@ -9,10 +9,10 @@
   ],
   "action": {
     "default_title": "BOJ 설정",
-    "default_popup": "options.html"
+    "default_popup": "src/options/options.html"
   },
   "options_ui": {
-    "page": "options.html",
+    "page": "src/options/options.html",
     "open_in_tab": false
   },
   "content_scripts": [
@@ -22,20 +22,17 @@
         "https://acmicpc.net/*"
       ],
       "js": [
-        "dark.js"
+        "src/content/dark-mode.js"
       ],
       "run_at": "document_start"
     },
     {
       "matches": [
-        "https://www.acmicpc.net/submit/*",
-        "https://acmicpc.net/submit/*"
+        "https://www.acmicpc.net/*",
+        "https://acmicpc.net/*"
       ],
       "js": [
-        "content.js",
-        "syntax-check.js",
-        "templates.js",
-        "draft.js"
+        "src/content/common/dom.js"
       ]
     },
     {
@@ -44,7 +41,37 @@
         "https://acmicpc.net/submit/*"
       ],
       "js": [
-        "page-bridge.js"
+        "src/shared/templates.js",
+        "src/content/submit/problem.js",
+        "src/content/submit/page-bridge.js",
+        "src/content/submit/language.js",
+        "src/content/submit/problem-language.js",
+        "src/content/submit/problem-panel.js",
+        "src/content/submit/toolbar.js",
+        "src/content/submit/result-box.js",
+        "src/content/submit/diagnostics.js",
+        "src/content/submit/code-job.js",
+        "src/content/submit/custom-tests.js",
+        "src/content/submit/custom-tests-editor.js",
+        "src/content/submit/syntax-check.js",
+        "src/content/submit/run-report.js",
+        "src/content/submit/example-run.js",
+        "src/content/submit/toast.js",
+        "src/content/submit/draft-store.js",
+        "src/content/submit/draft-menu.js",
+        "src/content/submit/code-template.js",
+        "src/content/submit/drafts.js"
+      ]
+    },
+    {
+      "matches": [
+        "https://www.acmicpc.net/submit/*",
+        "https://acmicpc.net/submit/*"
+      ],
+      "js": [
+        "src/page/mathjax.js",
+        "src/page/editor.js",
+        "src/page/comment-toggle.js"
       ],
       "world": "MAIN"
     },
@@ -54,12 +81,18 @@
         "https://acmicpc.net/*"
       ],
       "js": [
-        "workbook-panel.js"
+        "src/content/workbook/store.js",
+        "src/content/workbook/groups.js",
+        "src/content/workbook/sources.js",
+        "src/content/workbook/results.js",
+        "src/content/workbook/widgets.js",
+        "src/content/workbook/workbook-row.js",
+        "src/content/workbook/panel.js"
       ]
     }
   ],
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "src/background/service-worker.js"
   },
   "content_security_policy": {
     "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
