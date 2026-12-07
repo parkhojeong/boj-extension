@@ -24,12 +24,13 @@ BOJ.language = (() => {
     return null;
   }
 
-  // Which code template the selected language uses: 'cpp', 'c', 'java' or null.
+  // Which code template the selected language uses: 'cpp', 'c', 'java', 'python' or null.
   function templateKind() {
     const name = selectedName();
     if (CPP.test(name)) return 'cpp';
     if (C.test(name)) return 'c';
     if (JAVA.test(name)) return 'java';
+    if (PYTHON.test(name)) return 'python';
     return null;
   }
 

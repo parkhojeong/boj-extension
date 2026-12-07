@@ -6,7 +6,7 @@ box.addEventListener('change', () => chrome.storage.sync.set({ dark: box.checked
 // Code templates: saved as you type into chrome.storage.sync "templates".
 (async () => {
   const templates = await BOJ.templates.load();
-  for (const kind of ['cpp', 'c', 'java']) {
+  for (const kind of ['cpp', 'c', 'java', 'python']) {
     const area = document.getElementById(`tpl-${kind}`);
     const saved = document.getElementById(`saved-${kind}`);
     area.value = templates[kind];

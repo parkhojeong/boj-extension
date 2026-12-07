@@ -1,5 +1,5 @@
 // "템플릿" button: replaces the editor contents with the code template for the selected
-// language (C / C++ / Java; templates are edited in the extension settings).
+// language (C / C++ / Java / Python; templates are edited in the extension settings).
 BOJ.codeTemplate = (() => {
   const { el, BUTTON_STYLE } = BOJ.dom;
   const NOTICE_MS = 4000;
@@ -34,7 +34,7 @@ BOJ.codeTemplate = (() => {
     await load();
     const template = forLanguage();
     if (!template?.trim()) {
-      BOJ.toast('C / C++ / Java 언어를 고르면 템플릿을 넣을 수 있어요 (템플릿이 비어 있으면 넣지 않아요)', [['닫기']], NOTICE_MS);
+      BOJ.toast('C / C++ / Java / Python 언어를 고르면 템플릿을 넣을 수 있어요 (템플릿이 비어 있으면 넣지 않아요)', [['닫기']], NOTICE_MS);
       return;
     }
     const before = await BOJ.page.getSource();
