@@ -12,10 +12,11 @@
 
 ## 지원 언어
 
-C, C++, Python 3 (PyPy3 포함)
+C, C++, Python 3 (PyPy3 포함), Java
 
 - C / C++의 표준 버전은 제출 폼에서 고른 언어를 따릅니다 (`C++17` → `gnu++17`, `C11` → `gnu11`).
 - Python 3와 PyPy3는 둘 다 같은 CPython으로 실행합니다.
+- Java는 제출 폼에서 고른 버전(Java 8 / 11 / 15 등)과 상관없이 같은 컴파일러로 실행합니다.
 
 ## 기능
 
@@ -25,14 +26,14 @@ C, C++, Python 3 (PyPy3 포함)
 
 ### 검사·실행
 
-- **문법 검사** (`⌘;`): 브라우저 안에서 코드를 검사하고(C / C++는 clang, Python은 CPython), 에러 줄을 누르면 그 줄로 이동합니다.
+- **문법 검사** (`⌘;`): 브라우저 안에서 코드를 검사하고(C / C++는 clang, Python은 CPython, Java는 javac), 에러 줄을 누르면 그 줄로 이동합니다.
 - **예제 실행** (`⌘'`): 코드를 예제 입력으로 실행하고 예제 출력과 비교합니다. 입력·출력, 디버그 출력(stderr), 시간 초과(5초)·런타임 에러를 보여 줍니다. 런타임 에러·시간 초과 때는 IDE처럼 출력 순서 그대로의 콘솔과 원본 에러, 스택 트레이스(`at 함수 (main.cpp:줄)`, 누르면 그 줄로 이동), 종료 코드(SIGSEGV 등)를 보여 줍니다.
 - **+ 예제**: 직접 만든 예제를 문제별로 저장해 함께 실행합니다. 기대 출력을 비우면 출력만 보여 줍니다.
 
 ### 코드 작성
 
 - **임시저장**: 작성 중인 코드를 문제별로 자동 저장하고, 예제 실행 때마다 결과가 붙은 스냅샷을 남깁니다. 목록에서 미리보기 후 불러올 수 있습니다.
-- **템플릿**: 빈 편집기에 C/C++ 템플릿을 자동으로 넣고, 버튼으로 언제든 적용할 수 있습니다. 템플릿은 확장 설정에서 수정합니다.
+- **템플릿**: 빈 편집기에 C / C++ / Java 템플릿을 자동으로 넣고, 버튼으로 언제든 적용할 수 있습니다. 템플릿은 확장 설정에서 수정합니다.
 - **주석 토글** (`⌘/`): 선택한 줄에 주석을 넣거나 뺍니다.
 
 ### 사이트 전체
@@ -44,7 +45,7 @@ Windows/Linux에서는 `⌘` 대신 `Ctrl`입니다.
 
 ## 제한사항
 
-문법 검사와 예제 실행은 BOJ 서버가 아니라 브라우저 안의 WebAssembly 실행 환경(C / C++는 clang, Python은 Pyodide)으로 돌아갑니다. 그래서 여기서 맞아도 BOJ에서 틀릴 수 있고, 반대도 가능합니다.
+문법 검사와 예제 실행은 BOJ 서버가 아니라 브라우저 안의 WebAssembly 실행 환경(C / C++는 clang, Python은 Pyodide, Java는 TeaVM)으로 돌아갑니다. 그래서 여기서 맞아도 BOJ에서 틀릴 수 있고, 반대도 가능합니다.
 
 ### C / C++
 
@@ -62,7 +63,16 @@ Windows/Linux에서는 `⌘` 대신 `Ctrl`입니다.
 - Pyodide의 CPython 3.14로 실행합니다. PyPy3를 골라도 CPython이라 실행 시간이 BOJ와 많이 다를 수 있습니다.
 - 표준 라이브러리만 쓸 수 있습니다.
 - 메모리 제한은 확인하지 않습니다. 시간 초과는 문제의 제한과 상관없이 5초입니다.
-- 템플릿은 아직 C / C++만 있습니다.
+- 템플릿은 아직 없습니다 (C / C++ / Java만).
+
+### Java
+
+- JVM이 아니라 [TeaVM](https://teavm.org)으로 WebAssembly로 바꿔 실행합니다. Java 표준 라이브러리의 일부만 있어서, 없는 기능(스레드, `Integer.sum`·`Long.max` 같은 일부 메서드)을 쓰면 BOJ에서는 되는 코드도 여기서는 컴파일 에러가 납니다.
+- 입출력(`System.in`, `Scanner`, `BufferedReader`, `BufferedWriter`, `PrintWriter`), `printf` / `String.format`, `System.exit`은 확장이 만든 대체 구현으로 돌아갑니다. 흔히 쓰는 범위는 되지만 JVM과 완전히 같지는 않습니다 (`Scanner`는 주요 메서드만, 서식은 `%d %s %c %b %f %e %x %o %n`).
+- 배열 범위 초과·0으로 나누기·널 참조는 Java 예외가 아니라 바로 런타임 에러로 끝나서 `try`/`catch`로 잡을 수 없습니다. 런타임 에러의 스택 트레이스(줄 번호)는 나오지 않습니다. 잘못된 형 변환은 `ClassCastException` 없이 넘어갑니다.
+- 재귀 깊이는 함수에 따라 약 2천~6천 단계까지입니다 (C / C++보다 얕음). 깊은 재귀(큰 트리·그래프 DFS)는 BOJ에서 통과해도 여기서는 멈출 수 있습니다.
+- 클래스 이름은 BOJ처럼 `Main`이어야 합니다.
+- 실행 시간은 BOJ와 다르게 나오고, 메모리 제한은 확인하지 않습니다. 시간 초과는 문제의 제한과 상관없이 5초입니다.
 
 ## 서드파티
 
@@ -70,6 +80,20 @@ Windows/Linux에서는 `⌘` 대신 `Ctrl`입니다.
 - `vendor/wasi-shim.js`: [@bjorn3/browser_wasi_shim](https://github.com/bjorn3/browser_wasi_shim) 0.4.2 번들 — MIT OR Apache-2.0.
 - `vendor/pyodide/`: [Pyodide](https://github.com/pyodide/pyodide) 314.0.8 (core 배포판 일부) — MPL-2.0. CPython과 표준 라이브러리 포함.
 
+- `vendor/teavm/`: [TeaVM](https://github.com/konsoletyper/teavm)과 [teavm-javac](https://github.com/konsoletyper/teavm-javac) (teavm.org playground 배포본, 2025-06) — TeaVM은 Apache License 2.0, 포함된 javac(OpenJDK)는 GPLv2 with Classpath Exception. `teavm-runtime.js`는 확장 페이지에서 돌도록 `new Function`을 없앤 수정본이고, `compile-classlib-teavm.bin`은 `patch-sdk.py`로 메서드 이름 오류(`getMessage`, `getClass`, `StringBuilder.append` 등)를 고친 수정본입니다.
+
 ## 개발
 
 코드 구조는 [docs/structure.md](docs/structure.md)에 있습니다.
+
+### 테스트
+
+```
+node test/run.mjs            # 전체
+node test/run.mjs bfs        # 이름에 bfs가 들어간 것만
+node test/run.mjs Main.java  # Java 풀이만
+```
+
+`test/cases/`의 문제 유형별 풀이(입출력, 정렬, BFS/DFS, 다익스트라, DP, 유니온 파인드, 이분 탐색, 문자열, 스택, 큰 수, 실수 출력, 백트래킹 등)를 헤드리스 Chromium에 올린 확장의 **예제 실행**으로 돌려 채점 결과를 확인합니다. BOJ 페이지는 가짜로 대체하므로 acmicpc.net에 접속하지 않습니다. Node 22 이상과 Chromium이 필요합니다 (`npx playwright install chromium` 또는 `CHROME_PATH` 지정).
+
+케이스 추가: `test/cases/<이름>/`에 예제(`1.in`, `1.out`, …)와 풀이(`Main.java`, `main.py`, `main.cpp`, `main.c` 중 원하는 것)를 넣습니다. 에러가 나야 하는 케이스는 결과에 맞아야 할 정규식을 `expect.txt`에 적습니다.

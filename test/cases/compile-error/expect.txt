@@ -1,0 +1,1 @@
+(컴파일 에러|문법 오류)[\s\S]*(Main\.java:3|Main\.py:2|main\.cpp:[56]):

@@ -11,7 +11,7 @@ BOJ.codeJob = (() => {
   async function run(button, busyText, work) {
     const lang = BOJ.language.runtime();
     if (!lang) {
-      show([text('C / C++ / Python 3 언어만 지원합니다.', '#b26a00')]);
+      show([text('C / C++ / Python 3 / Java 언어만 지원합니다.', '#b26a00')]);
       return;
     }
     const code = await BOJ.page.getSource();

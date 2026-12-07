@@ -1,5 +1,5 @@
 // "템플릿" button: replaces the editor contents with the code template for the selected
-// language (C / C++ only; templates are edited in the extension settings).
+// language (C / C++ / Java; templates are edited in the extension settings).
 BOJ.codeTemplate = (() => {
   const { el, BUTTON_STYLE } = BOJ.dom;
   const NOTICE_MS = 4000;
@@ -18,8 +18,10 @@ BOJ.codeTemplate = (() => {
   function apply(template) {
     BOJ.page.setSource(template);
     const lines = template.split('\n');
-    // Cursor: the blank line right after a "{" (inside main), else the end of the template.
-    let line = lines.findIndex((l, i) => i > 0 && l.trim() === '' && /\{\s*$/.test(lines[i - 1]));
+    // Cursor: the first blank line inside a block (the body of main), else the end of the
+    // template.
+    const depth = (i) => lines.slice(0, i).join('').split('{').length - lines.slice(0, i).join('').split('}').length;
+    let line = lines.findIndex((l, i) => i > 0 && l.trim() === '' && depth(i) > 0);
     if (line < 0) line = lines.length - 1;
     BOJ.page.goto(line + 1, lines[line].length + 1);
   }
@@ -32,7 +34,7 @@ BOJ.codeTemplate = (() => {
     await load();
     const template = forLanguage();
     if (!template?.trim()) {
-      BOJ.toast('C / C++ 언어를 고르면 템플릿을 넣을 수 있어요 (템플릿이 비어 있으면 넣지 않아요)', [['닫기']], NOTICE_MS);
+      BOJ.toast('C / C++ / Java 언어를 고르면 템플릿을 넣을 수 있어요 (템플릿이 비어 있으면 넣지 않아요)', [['닫기']], NOTICE_MS);
       return;
     }
     const before = await BOJ.page.getSource();

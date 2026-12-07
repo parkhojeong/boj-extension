@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "boj-extension",
   "version": "1.9",
-  "description": "백준 제출 페이지 문제 패널, C/C++/Python 문법 검사·예제 실행, 임시저장, 템플릿, 그룹 문제집 보기, 다크모드.",
+  "description": "백준 제출 페이지 문제 패널, C/C++/Python/Java 문법 검사·예제 실행, 임시저장, 템플릿, 그룹 문제집 보기, 다크모드.",
   "permissions": [
     "storage",
     "offscreen"

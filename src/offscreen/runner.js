@@ -1,11 +1,11 @@
 // Runs a program once per input, each run in its own Worker: compiled C / C++
-// (run-worker.js) or Python (python-worker.js).
+// (run-worker.js), Python (python-worker.js) or compiled Java (java-run-worker.js).
 import { callClang } from './compiler.js';
 import { stackMapper } from './stack-trace.js';
 
 const RUN_TIMEOUT_MS = 5000;
 const LOAD_TIMEOUT_MS = 30000; // for a runtime to load before the program starts
-const MAX_PARALLEL = 4; // Python runs at once: each one loads its own interpreter
+const MAX_PARALLEL = 4; // Python / Java runs at once: each one loads its own runtime
 
 // One fresh Worker per run, so an infinite loop can be killed with terminate().
 // The time limit counts from the worker's { started } message when it sends one (a
@@ -89,4 +89,24 @@ export async function runPythonSamples(msg) {
   const broken = results.find((r) => r.compileError);
   if (broken) return { ok: false, output: broken.compileError };
   return { ok: true, output: '', results };
+}
+
+// Java: one Worker compiles (java-compile-worker.js), then one Worker per input runs the
+// resulting module. The load time limit doubles as the compile time limit.
+const compileJava = (msg) => runOnce('./java-compile-worker.js', { code: msg.code }, { waitForStart: true })
+  .then((r) => (r.output == null ? { ok: false, output: r.error ?? '컴파일하지 못했습니다.' } : r));
+
+// msg: { code } -> { ok, output }
+export const checkJava = async (msg) => {
+  const { ok, output } = await compileJava(msg);
+  return { ok, output };
+};
+
+// msg: { code, inputs } -> same shape as runSamples.
+export async function runJavaSamples(msg) {
+  const compiled = await compileJava(msg);
+  if (!compiled.ok) return { ok: false, output: compiled.output };
+  const results = await pooled(msg.inputs, MAX_PARALLEL,
+    (input) => runOnce('./java-run-worker.js', { wasm: compiled.wasm, input }, { waitForStart: true }));
+  return { ok: true, output: compiled.output, results };
 }

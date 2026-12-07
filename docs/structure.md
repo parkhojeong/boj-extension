@@ -10,7 +10,9 @@ src/
   offscreen/                 컴파일·실행 (오프스크린 문서와 Worker)
     offscreen.js               요청 분기
     compiler.js                clang Worker 관리        → clang-worker.js
-    runner.js                  예제별 실행·시간 초과     → run-worker.js (C / C++), python-worker.js (Python)
+    runner.js                  예제별 실행·시간 초과     → run-worker.js (C / C++), python-worker.js (Python),
+                                                         java-compile-worker.js · java-run-worker.js (Java)
+    java-rewrite.js            Java 소스를 실행 환경에 맞게 바꾸기  + java/ (대체 클래스: 입출력, Scanner, 서식)
     dwarf-lines.js             DWARF 줄 정보 읽기
     stack-trace.js             런타임 에러 스택 → 소스 줄
   options/                   설정 팝업 (다크모드, 템플릿 편집)
@@ -38,6 +40,9 @@ src/
       widgets.js, workbook-row.js, panel.js   화면
   page/                      페이지 월드(MAIN)에서 도는 스크립트
     mathjax.js, editor.js, comment-toggle.js
+test/
+  run.mjs                    예제 실행 종단 테스트 (헤드리스 Chromium + 가짜 BOJ 페이지)
+  cases/<이름>/              문제 유형별 예제(N.in, N.out)와 언어별 풀이
 clang/, vendor/              서드파티
 ```
 
