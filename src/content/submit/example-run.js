@@ -22,20 +22,30 @@ BOJ.exampleRun = (() => {
   }
 
   // The problem's examples plus my own cases. A case with an empty expected output is
-  // just run and shown, not judged (output: null).
+  // just run and shown, not judged (output: null). When the problem can't be loaded, my own
+  // cases still run: { cases, problemError }.
   async function collectCases() {
-    return [
-      ...(await BOJ.problem.samples()).map((s, i) => ({ ...s, name: `예제 ${i + 1}` })),
+    let samples = [];
+    let problemError = null;
+    try {
+      samples = await BOJ.problem.samples();
+    } catch (e) {
+      problemError = e.message;
+    }
+    const cases = [
+      ...samples.map((s, i) => ({ ...s, name: `예제 ${i + 1}` })),
       ...BOJ.customTests.filled(await BOJ.customTests.load())
         .map((t, i) => ({ input: t.input, output: t.output.trim() ? t.output : null, name: `추가 예제 ${i + 1}` })),
     ];
+    return { cases, problemError };
   }
 
   const run = BOJ.toolbar.addButton('예제 실행', { key: "'", code: 'Quote' });
   BOJ.codeJob.attach(run, '실행 중…', async (lang, code, secs, request) => {
-    const samples = await collectCases();
+    const { cases: samples, problemError } = await collectCases();
+    const problemNote = problemError ? [text(`문제 예제를 불러오지 못해 추가 예제만 실행했습니다: ${problemError}`, '#b26a00')] : [];
     if (samples.length === 0) {
-      show([text('실행할 예제가 없습니다. "+ 예제"로 직접 추가해 보세요.', '#b26a00')]);
+      show([...problemNote, text('실행할 예제가 없습니다. "+ 예제"로 직접 추가해 보세요.', '#b26a00')]);
       return;
     }
     const res = await request('run-samples', { inputs: samples.map((s) => s.input) });
@@ -60,7 +70,7 @@ BOJ.exampleRun = (() => {
       all ? '#2e7d32' : '#c62828');
     const cases = res.results.map((r, i) => BOJ.runReport.caseBox(samples[i], r, verdicts[i], lang.file));
     const warnings = res.output?.trim() ? BOJ.diagnostics.render(res.output.trimEnd()) : [];
-    show([bold(summary), ...cases, ...warnings]);
+    show([bold(summary), ...problemNote, ...cases, ...warnings]);
   });
 
   return { start: () => run.click() };
