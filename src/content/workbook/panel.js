@@ -1,7 +1,7 @@
 // 📚 button and window: one foldable section per group, listing its workbooks.
 // On the submit page the button joins the toolbar row; elsewhere it floats bottom-right.
 (() => {
-  const { el, BUTTON_STYLE } = BOJ.dom;
+  const { el, BUTTON_STYLE, ago } = BOJ.dom;
   const { groups, sources, row: workbookRow } = BOJ.workbook;
   const { note, openLink, smallButton, section, loadCollapsed } = BOJ.workbook.widgets;
 
@@ -29,12 +29,16 @@
   const isOpen = () => panel.style.display !== 'none';
   const close = () => { panel.style.display = 'none'; };
 
-  // One group: its workbook page is fetched only when its section is open.
-  function groupSection(g, force) {
+  // One group: its workbook list is read when its section is open (fetched only if not
+  // stored yet, or on ↻); `age` says when the shown copy was fetched.
+  function groupSection(g) {
     let sec;
+    const age = el('span', { color: '#aaa', fontSize: '11px', fontWeight: 'normal', whiteSpace: 'nowrap' });
     const load = (forceLoad) => {
       sec.content.replaceChildren(note('불러오는 중…'));
-      sources.groupWorkbooks(g.gid, forceLoad).then(({ workbooks, groupName }) => {
+      sources.groupWorkbooks(g.gid, forceLoad).then(({ workbooks, groupName, at }) => {
+        age.textContent = ago(at);
+        age.title = `${ago(at)} 불러온 목록 · ↻로 새로 불러오기`;
         if (groupName && groupName !== g.name) {
           sec.title.textContent = `👥 ${groupName}`;
           groups.rename(g.gid, groupName);
@@ -47,14 +51,15 @@
       });
     };
     sec = section(`group:${g.gid}`, `👥 ${g.name}`, [
+      age,
       openLink(`/group/workbook/${g.gid}`, '그룹 문제집 페이지 열기'),
       smallButton('↻', '새로 불러오기', () => load(true)),
       smallButton('✕', '목록에서 빼기', () => groups.remove(g.gid).then(() => render())),
-    ], () => queueMicrotask(() => load(force)));
+    ], () => queueMicrotask(() => load(false)));
     return sec;
   }
 
-  async function render(force = false) {
+  async function render() {
     const groupList = await groups.list();
     await loadCollapsed();
     const nodes = [];
@@ -64,7 +69,7 @@
       nodes.push(empty.head, empty.content);
     }
     for (const g of groupList) {
-      const sec = groupSection(g, force);
+      const sec = groupSection(g);
       nodes.push(sec.head, sec.content);
     }
     body.replaceChildren(...nodes);
@@ -84,7 +89,7 @@
     if (!gid) return;
     await groups.add(gid);
     groupInput.value = '';
-    render(true);
+    render();
   };
   groupInput.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
   BOJ.dom.closeOnOutsideClick(isOpen, close, panel, toggle);

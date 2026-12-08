@@ -2,7 +2,7 @@
 // lists first (each unfolds the same way, up to MAX_DEPTH levels), then problems.
 // Unfolded rows are remembered in chrome.storage.local "expandedWorkbooks".
 BOJ.workbook.row = (() => {
-  const { el } = BOJ.dom;
+  const { el, ago } = BOJ.dom;
   const { get, set, sources, results } = BOJ.workbook;
   const { note, openLink, linkRow } = BOJ.workbook.widgets;
 
@@ -47,7 +47,7 @@ BOJ.workbook.row = (() => {
     const fill = async (force) => {
       list.replaceChildren(note('불러오는 중…'));
       try {
-        const [{ problems, children = [] }, mine] = await Promise.all([sources.workbookProblems(w.href, force), results.mine(force)]);
+        const [{ problems, children = [], at }, mine] = await Promise.all([sources.workbookProblems(w.href, force), results.mine(force)]);
         loaded = true;
         // Profile page first; the workbook page's own marks as a fallback.
         const statusOf = (p) => mine?.status(p.num) ?? (p.solved ? 'ac' : undefined);
@@ -59,6 +59,7 @@ BOJ.workbook.row = (() => {
         const known = mine || problems.some((p) => p.solved);
         if (problems.length || !subLists.length) parts.push(known ? `${solved}/${problems.length}` : `${problems.length}문제`);
         count.textContent = parts.join(' · ');
+        count.title = `${ago(at)} 불러온 목록`;
         const allDone = known && problems.length > 0 && solved === problems.length;
         count.style.color = allDone ? '#2e7d32' : '#888';
         count.style.fontWeight = allDone ? 'bold' : '';
