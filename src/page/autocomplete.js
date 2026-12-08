@@ -197,16 +197,7 @@
       const cursor = cm.getCursor();
       if (cursor.line !== word.line || cursor.ch < word.start) close();
     });
-    // The first completion is slow (the compiler has to load and prepare the headers):
-    // get that over with when the editor is first used, by asking for nothing.
-    const warmUp = () => {
-      cm.off('focus', warmUp);
-      if (!enabled) return;
-      document.dispatchEvent(new CustomEvent('boj-panel-complete-request', {
-        detail: { id: 0, code: cm.getValue(), line: 1, col: 1, prefix: '\u0000', member: false },
-      }));
-    };
-    cm.on('focus', warmUp);
+    // The compiler starts only on a real completion request, not on editor focus.
     cm.on('blur', close);
     cm.on('scroll', close);
     cm.addKeyMap({ 'Ctrl-Space': () => update(true) });

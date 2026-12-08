@@ -247,6 +247,14 @@ if (editorTests.length) {
   const KEYS = { Enter: 13, Tab: 9, Escape: 27, ArrowDown: 40, ArrowUp: 38, Backspace: 8, ' ': 32 };
   const tools = {
     sleep,
+    trackCompletionRequests: () => evaluate(`(() => {
+      if (window.__bojCompletionRequests) return;
+      window.__bojCompletionRequests = [];
+      document.addEventListener('boj-panel-complete-request', ({ detail }) => {
+        window.__bojCompletionRequests.push({ id: detail.id, member: detail.member });
+      });
+    })()`),
+    completionRequests: () => evaluate('window.__bojCompletionRequests'),
     language: (name) => evaluate(`document.querySelector('#language').selectedIndex = ${Object.values(LANGUAGES).indexOf(name)}`),
     // Replace the code and put the cursor at its end.
     async code(text) {

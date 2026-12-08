@@ -8,8 +8,12 @@ const show = (list) => (list ? `목록: ${list.names.slice(0, 12).join(' ')}` : 
 
 export default [
   { name: 'opens-after-dot', async run(t, check) {
+    await t.trackCompletionRequests();
     await t.code(START);
+    check((await t.completionRequests()).length === 0, 'Focusing the editor must not request completion.');
     await t.type('vec.');
+    check((await t.completionRequests()).some((request) => request.id > 0 && request.member),
+      'Typing a member access should send a real completion request.');
     const list = await t.list(60000); // the first one prepares the headers
     check(has(list, 'push_back', 'size', 'empty'), `vec. 뒤에 vector 멤버가 떠야 함. ${show(list)}`);
   } },
