@@ -20,8 +20,10 @@ src/
   content/
     dark-mode.js             다크모드
     common/dom.js            DOM 도우미, BOJ 네임스페이스
+    common/problem-cache.js  문제 페이지 저장소 (최근 100문제, 제출 페이지에서 BOJ에 묻지 않고 씀)
+    problem/save.js          문제 페이지: 열 때 문제를 저장
     submit/                  제출 페이지
-      problem.js               문제 번호, 문제 페이지·예제 불러오기
+      problem.js               문제 번호, 문제 페이지·예제 불러오기 (저장된 것 먼저)
       page-bridge.js           페이지 월드(src/page)와 주고받는 이벤트
       language.js              선택한 제출 언어
       problem-panel.js         문제 패널             + problem-language.js (언어 전환)
@@ -37,7 +39,7 @@ src/
       toast.js                 알림
       autocomplete.js          자동완성 요청 전달 (C / C++ / Java), 켬/끔 버튼
     workbook/                문제집 창 (모든 페이지)
-      store.js, groups.js      저장소, 그룹 목록
+      store.js, groups.js      저장소·페이지 가져오기(한 번에 하나씩), 그룹 목록
       sources.js, results.js   문제집 페이지 읽기, 내 채점 결과
       widgets.js, workbook-row.js, panel.js   화면
   page/                      페이지 월드(MAIN)에서 도는 스크립트
