@@ -1,0 +1,17 @@
+.CodeMirror .boj-inline-diagnostic {
+  text-decoration-line: underline;
+  text-decoration-style: wavy;
+  text-decoration-color: #e5484d;
+  text-underline-offset: 2px;
+}
+.CodeMirror .boj-inline-warning {
+  text-decoration-color: #b97c00;
+}
+.CodeMirror .boj-inline-eol {
+  display: inline-block;
+  min-width: .65ch;
+  border-bottom: 2px solid #e5484d;
+}
+.CodeMirror .boj-inline-warning.boj-inline-eol {
+  border-color: #b97c00;
+}

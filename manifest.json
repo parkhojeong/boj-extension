@@ -62,6 +62,9 @@
         "src/content/submit/code-template.js",
         "src/content/submit/drafts.js",
         "src/content/submit/autocomplete.js"
+      ],
+      "css": [
+        "src/content/submit/inline-diagnostics.css"
       ]
     },
     {

@@ -273,6 +273,11 @@ if (editorTests.length) {
         const name = (row) => /^[A-Za-z0-9_]+/.exec(row.children[0].textContent)[0];
         return { names: rows.map(name), selected: name(rows.find((row) => row.style.background)) }; })()`);
     },
+    async inlineDiagnostic(ms = 15000) {
+      const selector = "document.querySelector('.CodeMirror .boj-inline-diagnostic')";
+      await until(selector, ms);
+      return evaluate(`${selector}?.getAttribute('title') ?? null`);
+    },
     lastLine: () => evaluate(`${CM}.getLine(${CM}.lastLine())`),
     toggle: () => evaluate(`${BUTTONS}.find((b) => b.textContent.startsWith('자동완성')).click()`).then(() => sleep(400)),
     toggleLabel: () => evaluate(`${BUTTONS}.find((b) => b.textContent.startsWith('자동완성')).textContent`),

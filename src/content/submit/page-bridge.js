@@ -17,6 +17,7 @@ BOJ.page = (() => {
 
   return {
     getSource,
+    showDiagnostics: (source, items) => send('editor-diagnostics', { source, items }),
     setSource: (code) => send('set-source', code),
     // Move the editor cursor (1-based line and column).
     goto: (line, col = 1) => send('goto', { line, col }),

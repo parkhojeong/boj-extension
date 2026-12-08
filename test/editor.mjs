@@ -7,6 +7,12 @@ const has = (list, ...names) => !!list && names.every((n) => list.names.includes
 const show = (list) => (list ? `목록: ${list.names.slice(0, 12).join(' ')}` : '목록이 열리지 않음');
 
 export default [
+  { name: 'inline-syntax-check', async run(t, check) {
+    await t.code('int main() {\n  return 0\n}\n');
+    check(/expected.*;/.test(await t.inlineDiagnostic(30000) ?? ''), 'Missing semicolon must be marked in the editor.');
+    await t.code('int main() {\n  return 0;\n}\n');
+    check(await t.inlineDiagnostic(2500) === null, 'The stale mark must clear after the code is fixed.');
+  } },
   { name: 'opens-after-dot', async run(t, check) {
     await t.code(START);
     await t.type('vec.');
