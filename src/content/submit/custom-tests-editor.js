@@ -1,4 +1,6 @@
 // "+ 예제" button: a panel to add/edit my own test cases (custom-tests.js); saved as you type.
+// The problem's own examples are listed first, read-only, each with a button to copy it
+// into a case of my own.
 (() => {
   const { el } = BOJ.dom;
   const store = BOJ.customTests;
@@ -25,12 +27,16 @@
     padding: '3px 10px', border: '1px solid #999', borderRadius: '4px', background: '#fff', cursor: 'pointer',
   }, { textContent: label, onclick });
 
+  // onInput: called with the new text; none makes it read-only (and only as tall as its text).
   const area = (value, placeholder, onInput) => {
+    const lines = value.split('\n').length;
     const t = el('textarea', {
-      width: '100%', height: '110px', boxSizing: 'border-box', resize: 'vertical', padding: '6px',
+      width: '100%', height: onInput ? '110px' : `${Math.min(110, Math.max(40, lines * 17 + 14))}px`,
+      boxSizing: 'border-box', resize: 'vertical', padding: '6px',
       font: '12px/1.45 Menlo, Consolas, monospace', border: '1px solid #ccc', borderRadius: '4px',
-    }, { value, placeholder, spellcheck: false });
-    t.oninput = () => onInput(t.value);
+      background: onInput ? '#fff' : '#f7f7f7', color: '#222',
+    }, { value, placeholder, spellcheck: false, readOnly: !onInput });
+    if (onInput) t.oninput = () => onInput(t.value);
     // Keep keystrokes here away from page/editor shortcuts (but ⌘' still runs).
     t.addEventListener('keydown', (e) => { if (e.key !== 'Escape') e.stopPropagation(); });
     return t;
@@ -41,10 +47,56 @@
     return c;
   };
 
+  const card = (title, actions, input, output) => {
+    const box = el('div', { border: '1px solid #ddd', borderRadius: '6px', padding: '8px', marginBottom: '8px' });
+    const top = el('div', { display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '6px' });
+    top.append(el('span', { fontWeight: 'bold', flex: '1' }, { textContent: title }), ...actions);
+    const cols = el('div', { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' });
+    cols.append(input, output);
+    box.append(top, cols);
+    return box;
+  };
+  const sectionTitle = (text) => el('div', { color: '#666', fontSize: '12px', fontWeight: 'bold', margin: '4px 0 6px' },
+    { textContent: text });
+
+  // The problem's examples, read-only; copy(sample) adds one as a case of my own.
+  async function problemExamples(copy) {
+    let samples;
+    try {
+      samples = await BOJ.problem.samples();
+    } catch (e) {
+      const note = el('div', { color: '#b26a00', fontSize: '12px', marginBottom: '8px' },
+        { textContent: `문제 예제를 불러오지 못했어요: ${e.message} ` });
+      note.append(el('a', null, { href: `/problem/${BOJ.problem.id}`, target: '_blank', textContent: '문제 페이지 열기' }));
+      return [note];
+    }
+    if (!samples.length) return [];
+    return [
+      sectionTitle(`문제 예제 (${samples.length}개 · 읽기 전용)`),
+      ...samples.map((sample, i) => card(`예제 ${i + 1}`, [smallButton('복사해서 수정', () => copy(sample))],
+        column('입력', area(sample.input, '')), column('출력', area(sample.output, '')))),
+      sectionTitle('추가 예제'),
+    ];
+  }
+
   // Rebuilds the panel from storage; returns the scrolling list of cards.
   async function renderEditor() {
     const tests = await store.load();
     if (!tests.length) tests.push({ input: '', output: '' });
+    // Adds a case (blank, or a copy) at the end, scrolls to it and focuses its input.
+    const addCase = (test) => {
+      // Fill the one blank card an empty list starts with instead of adding another.
+      const blank = tests.length === 1 && !store.filled(tests).length;
+      if (blank) tests[0] = test;
+      else tests.push(test);
+      store.save(tests).then(() => {
+        updateCount(tests);
+        return renderEditor();
+      }).then((newList) => {
+        newList.scrollTop = newList.scrollHeight;
+        newList.querySelectorAll('textarea:not([readonly])')[tests.length * 2 - 2]?.focus();
+      });
+    };
 
     let saveTimer = null;
     const persist = () => {
@@ -61,11 +113,9 @@
     );
 
     const list = el('div', { flex: '1', overflowY: 'auto', minHeight: '0' });
+    list.append(...await problemExamples((sample) => addCase({ input: sample.input, output: sample.output })));
     tests.forEach((test, i) => {
-      const card = el('div', { border: '1px solid #ddd', borderRadius: '6px', padding: '8px', marginBottom: '8px' });
-      const top = el('div', { display: 'flex', alignItems: 'center', marginBottom: '6px' });
-      top.append(
-        el('span', { fontWeight: 'bold', flex: '1' }, { textContent: `추가 예제 ${i + 1}` }),
+      list.append(card(`추가 예제 ${i + 1}`, [
         smallButton('삭제', () => {
           tests.splice(i, 1);
           store.save(tests).then(() => {
@@ -73,25 +123,14 @@
             renderEditor();
           });
         }),
-      );
-      const cols = el('div', { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' });
-      cols.append(
-        column('입력', area(test.input, '입력 데이터', (v) => { test.input = v; persist(); })),
-        column('기대 출력 (선택)', area(test.output, '비우면 출력만 보여줘요', (v) => { test.output = v; persist(); })),
-      );
-      card.append(top, cols);
-      list.append(card);
+      ],
+      column('입력', area(test.input, '입력 데이터', (v) => { test.input = v; persist(); })),
+      column('기대 출력 (선택)', area(test.output, '비우면 출력만 보여줘요', (v) => { test.output = v; persist(); }))));
     });
 
     const foot = el('div', { display: 'flex', gap: '8px', marginTop: '8px' });
     foot.append(
-      smallButton('+ 예제 추가', () => {
-        tests.push({ input: '', output: '' });
-        store.save(tests).then(() => renderEditor().then((newList) => {
-          newList.scrollTop = newList.scrollHeight;
-          editor.querySelectorAll('textarea')[tests.length * 2 - 2]?.focus();
-        }));
-      }),
+      smallButton('+ 예제 추가', () => addCase({ input: '', output: '' })),
       smallButton(`예제 실행 (${BOJ.toolbar.mod}')`, () => {
         clearTimeout(saveTimer);
         store.save(tests).then(() => {
@@ -111,7 +150,8 @@
     }
     await renderEditor();
     editor.style.display = 'flex';
-    editor.querySelector('textarea')?.focus();
+    // Focus my first case without scrolling the problem's examples out of view.
+    editor.querySelector('textarea:not([readonly])')?.focus({ preventScroll: true });
   };
   BOJ.dom.closeOnEscape(editorOpen, closeEditor);
 })();
