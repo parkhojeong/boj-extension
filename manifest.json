@@ -28,6 +28,17 @@
     },
     {
       "matches": [
+        "https://www.acmicpc.net/problem/*",
+        "https://acmicpc.net/problem/*"
+      ],
+      "js": [
+        "src/content/common/problem-cache.js",
+        "src/content/problem/save.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
         "https://www.acmicpc.net/*",
         "https://acmicpc.net/*"
       ],
@@ -42,6 +53,7 @@
       ],
       "js": [
         "src/shared/templates.js",
+        "src/content/common/problem-cache.js",
         "src/content/submit/problem.js",
         "src/content/submit/page-bridge.js",
         "src/content/submit/language.js",
