@@ -1,6 +1,6 @@
-# boj-extension
+# BOJ X
 
-백준(acmicpc.net) 제출 페이지를 편하게 만들어 주는 크롬 확장입니다.
+백준(acmicpc.net) 제출 페이지에서 코드를 작성하고, 예제를 실행하고, 오류를 확인할 수 있는 크롬 확장입니다.
 
 ![제출 페이지에서 문제 패널과 예제 실행 결과가 보이는 화면](docs/screenshot.jpg)
 
