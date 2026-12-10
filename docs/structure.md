@@ -13,6 +13,7 @@ src/
     runner.js                  예제별 실행·시간 초과     → run-worker.js (C / C++), python-worker.js (Python),
                                                          java-compile-worker.js · java-run-worker.js (Java)
     java-complete.js           Java 자동완성 (클래스 정보와 소스에서 타입 추적)
+    python-completer.js        Python 자동완성 Worker 관리  → python-complete-worker.js, python/complete.py (분석)
     java-rewrite.js            Java 소스를 실행 환경에 맞게 바꾸기  + java/ (대체 클래스: 입출력, Scanner, 서식)
     dwarf-lines.js             DWARF 줄 정보 읽기
     stack-trace.js             런타임 에러 스택 → 소스 줄
@@ -37,11 +38,7 @@ src/
       code-template.js         템플릿 버튼
       drafts.js                열 때 복원, 자동 저장, 실행 스냅샷
       toast.js                 알림
-      autocomplete.js          자동완성 요청 전달 (C / C++ / Java), 켬/끔 버튼
-    workbook/                문제집 창 (모든 페이지)
-      store.js, groups.js      저장소·페이지 가져오기(한 번에 하나씩), 그룹 목록
-      sources.js, results.js   문제집 페이지 읽기, 내 채점 결과
-      widgets.js, workbook-row.js, panel.js   화면
+      autocomplete.js          자동완성 요청 전달 (C / C++ / Java / Python), 켬/끔 버튼
   page/                      페이지 월드(MAIN)에서 도는 스크립트
     mathjax.js, editor.js, comment-toggle.js
     autocomplete.js            자동완성 목록 (편집기에서 열고 고르기)

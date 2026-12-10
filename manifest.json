@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "boj-extension",
   "version": "1.9",
-  "description": "백준 제출 페이지 문제 패널, C/C++/Python/Java 문법 검사·예제 실행, 임시저장, 템플릿, C/C++/Java 자동완성, 그룹 문제집 보기, 다크모드.",
+  "description": "백준 제출 페이지 문제 패널, C/C++/Python/Java 문법 검사·예제 실행, 임시저장, 템플릿, 자동완성, 다크모드.",
   "permissions": [
     "storage",
     "offscreen"
@@ -39,19 +39,11 @@
     },
     {
       "matches": [
-        "https://www.acmicpc.net/*",
-        "https://acmicpc.net/*"
-      ],
-      "js": [
-        "src/content/common/dom.js"
-      ]
-    },
-    {
-      "matches": [
         "https://www.acmicpc.net/submit/*",
         "https://acmicpc.net/submit/*"
       ],
       "js": [
+        "src/content/common/dom.js",
         "src/shared/templates.js",
         "src/content/common/problem-cache.js",
         "src/content/submit/problem.js",
@@ -88,21 +80,6 @@
         "src/page/autocomplete.js"
       ],
       "world": "MAIN"
-    },
-    {
-      "matches": [
-        "https://www.acmicpc.net/*",
-        "https://acmicpc.net/*"
-      ],
-      "js": [
-        "src/content/workbook/store.js",
-        "src/content/workbook/groups.js",
-        "src/content/workbook/sources.js",
-        "src/content/workbook/results.js",
-        "src/content/workbook/widgets.js",
-        "src/content/workbook/workbook-row.js",
-        "src/content/workbook/panel.js"
-      ]
     }
   ],
   "background": {

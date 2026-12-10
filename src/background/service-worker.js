@@ -11,6 +11,11 @@ async function ensureOffscreen() {
   await creating;
 }
 
+// What the removed 문제집 window left in storage.
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.storage.local.remove(['groups', 'groupCache', 'workbookCache', 'myResults', 'collapsed', 'expandedWorkbooks']);
+});
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (!['syntax-check', 'run-samples', 'complete'].includes(msg?.type) || msg.target) return;
   ensureOffscreen()

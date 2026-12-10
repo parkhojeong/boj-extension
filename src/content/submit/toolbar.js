@@ -1,6 +1,5 @@
 // The button row in the bottom-right corner of the submit page, and its keyboard shortcuts.
-// Features add their own buttons; the 📚 문제집 button (workbook/panel.js) finds the row by
-// its id, #boj-panel-buttons.
+// Features add their own buttons.
 BOJ.toolbar = (() => {
   const { el, BUTTON_STYLE } = BOJ.dom;
   // Shortcuts use ⌘ on a Mac and Ctrl elsewhere.
