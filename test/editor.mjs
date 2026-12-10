@@ -75,6 +75,21 @@ export default [
     const list = await t.list();
     check(has(list, 'vec', 'vector'), `Ctrl+Space로 v로 시작하는 이름이 떠야 함. ${show(list)}`);
   } },
+  { name: 'shortcut-toggles', async run(t, check) {
+    await t.code(START);
+    await t.key('.', { mod: true });
+    await t.sleep(400);
+    check(await t.toggleLabel() === '자동완성 끔', `⌘.(Ctrl+.)로 꺼져야 함: ${await t.toggleLabel()}`);
+    check(await t.lastLine() === '    ', `단축키가 글자를 넣으면 안 됨: ${JSON.stringify(await t.lastLine())}`);
+    await t.type('vec.');
+    check(await t.list(1500) === null, '꺼져 있으면 목록이 뜨지 않아야 함');
+    await t.key('.', { mod: true });
+    await t.sleep(400);
+    check(await t.toggleLabel() === '자동완성 켬', `다시 누르면 켜져야 함: ${await t.toggleLabel()}`);
+    await t.code(START);
+    await t.type('vec.');
+    check(has(await t.list(), 'push_back'), '다시 켜면 목록이 떠야 함');
+  } },
   { name: 'closes-after-paren', async run(t, check) {
     await t.code(START);
     await t.type('sort');
@@ -121,7 +136,7 @@ export default [
   } },
   { name: 'toggle-only-for-supported-languages', async run(t, check) {
     check(await t.toggleVisible(), 'C++에서는 자동완성 버튼이 보여야 함');
-    for (const [language, visible] of [['Python 3', false], ['C11', true], ['Java 11', true], ['Kotlin (JVM)', false], ['C++17', true]]) {
+    for (const [language, visible] of [['Python 3', true], ['C11', true], ['Java 11', true], ['Kotlin (JVM)', false], ['C++17', true]]) {
       await t.language(language);
       await t.sleep(800);
       check(await t.toggleVisible() === visible, `${language}에서는 자동완성 버튼이 ${visible ? '보여야' : '보이지 않아야'} 함`);
@@ -134,14 +149,27 @@ export default [
     check(has(await t.list(), 'strlen'), 'C에서 strl → strlen이 떠야 함');
   } },
   { name: 'other-languages-stay-quiet', async run(t, check) {
-    await t.language('Python 3');
-    await t.code('import sys\n');
-    await t.type('sys.');
-    check(await t.list(1500) === null, 'Python에서는 목록이 뜨지 않아야 함');
     await t.language('Kotlin (JVM)');
     await t.code('fun main() {\n    ');
     await t.type('System.');
     check(await t.list(1500) === null, 'Kotlin에서는 목록이 뜨지 않아야 함');
+  } },
+  { name: 'python', async run(t, check) {
+    await t.language('Python 3');
+    await t.code('import sys\ninput = sys.stdin.readline\nwords = input().split()\n');
+    await t.type('words.');
+    check(has(await t.list(30000), 'append', 'sort'), 'words. 뒤에 list 메서드가 떠야 함'); // the first one loads Python
+    await t.type('so');
+    await t.sleep(200);
+    await t.key('Enter');
+    check(await t.lastLine() === 'words.sort', `Enter로 sort가 들어가야 함: ${JSON.stringify(await t.lastLine())}`);
+    await t.type('()');
+    await t.key('Enter');
+    await t.type('# words.');
+    check(await t.list(700) === null, '주석에서는 열리지 않아야 함');
+    await t.key('Enter');
+    await t.type('pri');
+    check(has(await t.list(), 'print'), 'pri에서 print가 떠야 함');
   } },
   { name: 'java', async run(t, check) {
     await t.language('Java 11');

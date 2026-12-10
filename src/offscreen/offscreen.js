@@ -2,6 +2,7 @@
 // Java (service workers cannot start Workers). Answers the requests forwarded by the background service worker.
 import { callClang } from './compiler.js';
 import { completeJava } from './java-complete.js';
+import { completePython } from './python-completer.js';
 import { runSamples, checkPython, runPythonSamples, checkJava, runJavaSamples } from './runner.js';
 
 // msg.runtime (content/submit/language.js) -> how to answer each request type.
@@ -11,7 +12,7 @@ const RUNTIMES = {
     'run-samples': runSamples,
     complete: (msg) => callClang('complete', msg),
   },
-  python: { 'syntax-check': checkPython, 'run-samples': runPythonSamples },
+  python: { 'syntax-check': checkPython, 'run-samples': runPythonSamples, complete: completePython },
   java: { 'syntax-check': checkJava, 'run-samples': runJavaSamples, complete: completeJava },
 };
 

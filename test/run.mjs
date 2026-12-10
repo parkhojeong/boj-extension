@@ -26,7 +26,7 @@ import EDITOR from './editor.mjs';
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const CASES = join(ROOT, 'test', 'cases');
-const LANGUAGES = { 'main.c': 'C11', 'main.cpp': 'C++17', 'main.py': 'Python 3', 'Main.java': 'Java 11', 'Main.kt': 'Kotlin (JVM)' };
+const LANGUAGES = { 'main.c': 'C11', 'main.cpp': 'C++17', 'main.py': 'Python 3', 'Main.java': 'Java 11', 'Main.kt': 'Kotlin (JVM)', 'pypy.py': 'PyPy3' };
 const filter = process.argv[2] ?? '';
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -244,7 +244,9 @@ if (editorTests.length) {
   await sleep(500);
   const CM = `document.querySelector('.CodeMirror').CodeMirror`;
   const LIST = `[...document.body.children].find((d) => d.style.zIndex === '10000' && d.style.display === 'block')`;
-  const KEYS = { Enter: 13, Tab: 9, Escape: 27, ArrowDown: 40, ArrowUp: 38, Backspace: 8, ' ': 32 };
+  const KEYS = { Enter: 13, Tab: 9, Escape: 27, ArrowDown: 40, ArrowUp: 38, Backspace: 8, ' ': 32, '.': 190 };
+  const CODES = { ' ': 'Space', '.': 'Period' };
+  const isMac = await evaluate(`/Mac|iPhone|iPad/.test(navigator.platform)`);
   const tools = {
     sleep,
     language: (name) => evaluate(`document.querySelector('#language').selectedIndex = ${Object.values(LANGUAGES).indexOf(name)}`),
@@ -259,10 +261,10 @@ if (editorTests.length) {
         await sleep(30);
       }
     },
-    // key('Enter'), key(' ', { ctrl: true })
-    async key(name, { ctrl = false } = {}) {
+    // key('Enter'), key(' ', { ctrl: true }), key('.', { mod: true }) (mod: ⌘ on a Mac, Ctrl elsewhere)
+    async key(name, { ctrl = false, mod = false } = {}) {
       for (const type of ['rawKeyDown', 'keyUp']) {
-        await send('Input.dispatchKeyEvent', { type, key: name, code: name === ' ' ? 'Space' : name, windowsVirtualKeyCode: KEYS[name], modifiers: ctrl ? 2 : 0 });
+        await send('Input.dispatchKeyEvent', { type, key: name, code: CODES[name] ?? name, windowsVirtualKeyCode: KEYS[name], modifiers: ctrl || (mod && !isMac) ? 2 : mod ? 4 : 0 });
       }
       await sleep(50);
     },
@@ -275,7 +277,7 @@ if (editorTests.length) {
     },
     lastLine: () => evaluate(`${CM}.getLine(${CM}.lastLine())`),
     toggle: () => evaluate(`${BUTTONS}.find((b) => b.textContent.startsWith('자동완성')).click()`).then(() => sleep(400)),
-    toggleLabel: () => evaluate(`${BUTTONS}.find((b) => b.textContent.startsWith('자동완성')).textContent`),
+    toggleLabel: () => evaluate(`${BUTTONS}.find((b) => b.textContent.startsWith('자동완성')).firstChild.textContent`),
     toggleVisible: () => evaluate(`${BUTTONS}.find((b) => b.textContent.startsWith('자동완성')).style.display !== 'none'`),
   };
   for (const test of editorTests) {
