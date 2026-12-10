@@ -3,7 +3,7 @@
 import { callClang } from './compiler.js';
 import { completeJava } from './java-complete.js';
 import { completePython } from './python-completer.js';
-import { runSamples, checkPython, runPythonSamples, checkJava, runJavaSamples } from './runner.js';
+import { runSamples, checkPython, runPythonSamples, checkJava, runJavaSamples, isWarm } from './runner.js';
 
 // msg.runtime (content/submit/language.js) -> how to answer each request type.
 const RUNTIMES = {
@@ -18,6 +18,11 @@ const RUNTIMES = {
 
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   if (msg?.target !== 'offscreen') return;
+  // Would this runtime have to load first? (for the wait message, content/submit/code-job.js)
+  if (msg.type === 'runtime-status') {
+    sendResponse({ warm: isWarm(msg.runtime ?? 'clang') });
+    return;
+  }
   const job = RUNTIMES[msg.runtime ?? 'clang']?.[msg.type]?.(msg);
   if (!job) return;
   job.then(sendResponse, (e) => sendResponse({ ok: false, output: String(e?.message ?? e) }));

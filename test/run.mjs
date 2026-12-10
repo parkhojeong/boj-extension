@@ -57,9 +57,13 @@ const cases = readdirSync(CASES, { withFileTypes: true }).filter((d) => d.isDire
     solutions: files.filter((f) => LANGUAGES[f] && `${d.name}/${f}`.includes(filter)).map((f) => ({ file: f, code: read(f) })),
   };
 }).filter((c) => c.solutions.length);
+// warm/<file>: after the first run of a language, later runs must not load its runtime again.
+const warmFiles = ['main.cpp', 'main.py', 'Main.java'].filter((f) => `warm/${f}`.includes(filter));
+const workbookTest = 'workbook/names'.includes(filter);
+const cleanupTest = 'cleanup/windows-closed'.includes(filter);
 const completions = COMPLETIONS.filter((c) => `completion/${c.name}`.includes(filter));
 const editorTests = EDITOR.filter((t) => `editor/${t.name}`.includes(filter));
-if (!cases.length && !completions.length && !editorTests.length) {
+if (!cases.length && !completions.length && !editorTests.length && !warmFiles.length && !workbookTest && !cleanupTest) {
   console.error(`"${filter}"에 맞는 테스트가 없습니다.`);
   process.exit(1);
 }
@@ -82,9 +86,25 @@ const problemPage = (c) => `<!doctype html><html><head><meta charset="utf-8"></h
 <section id="description" class="problem-section"><div id="problem_description"><p>${c.name}</p></div></section>
 ${c.examples.map((e, i) => `<pre id="sample-input-${i + 1}">${escapeHtml(e.input)}</pre><pre id="sample-output-${i + 1}">${escapeHtml(e.output)}</pre>`).join('\n')}
 </div><script>var problem_lang = 0;</script></body></html>`;
+// The problem the warm/ tests run.
+const WARM_DIR = join(CASES, 'sort-multikey');
+const WARM_CASE = {
+  name: 'warm',
+  examples: [1, 2].map((n) => ({
+    input: readFileSync(join(WARM_DIR, `${n}.in`), 'utf8'), output: readFileSync(join(WARM_DIR, `${n}.out`), 'utf8'),
+  })),
+};
+// A group's workbook list page, for the workbook/ test.
+const GROUP_PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>그룹</title></head><body>
+<div class="container"><div class="page-header"><h1>테스트 그룹</h1></div>
+<table><tr><td><a href="/group/workbook/view/7/101">1주차 구현</a></td></tr>
+<tr><td><a href="/group/workbook/view/7/102">2주차 그래프</a></td></tr></table></div></body></html>`;
+const requested = []; // paths of the fake BOJ pages asked for
 function page(url) {
+  requested.push(new URL(url).pathname);
+  if (new URL(url).pathname === '/group/workbook/7') return GROUP_PAGE;
   const m = /^\/(submit|problem)\/(\d+)$/.exec(new URL(url).pathname);
-  const c = m && (cases[m[2] - 1000] ?? (m[2] === '999' ? { name: 'completion', examples: [] } : null));
+  const c = m && (cases[m[2] - 1000] ?? (m[2] === '999' ? { name: 'completion', examples: [] } : m[2] === '998' ? WARM_CASE : null));
   return c ? (m[1] === 'submit' ? SUBMIT : problemPage(c)) : null;
 }
 
@@ -99,18 +119,21 @@ const finish = (code) => {
 };
 
 let target;
+let port;
+// Every debuggable target: pages, the extension's service worker and offscreen document.
+const targets = async () => (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
 for (let i = 0; i < 100 && !target; i++) {
   await sleep(200);
   try {
-    const port = readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0];
-    target = (await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).find((t) => t.type === 'page');
+    port = readFileSync(join(profile, 'DevToolsActivePort'), 'utf8').split('\n')[0];
+    target = (await targets()).find((t) => t.type === 'page');
   } catch {}
 }
 if (!target) {
   console.error('브라우저를 시작하지 못했습니다.');
   finish(1);
 }
-const ws = new WebSocket(target.webSocketDebuggerUrl);
+let ws = new WebSocket(target.webSocketDebuggerUrl);
 await new Promise((resolve) => { ws.onopen = resolve; });
 let seq = 0;
 const waiting = new Map();
@@ -118,7 +141,7 @@ const send = (method, params = {}) => new Promise((resolve) => {
   waiting.set(++seq, resolve);
   ws.send(JSON.stringify({ id: seq, method, params }));
 });
-ws.onmessage = ({ data }) => {
+const onMessage = ({ data }) => {
   const m = JSON.parse(data);
   if (m.id) {
     waiting.get(m.id)?.(m);
@@ -144,9 +167,13 @@ async function until(expression, ms) {
   for (const end = Date.now() + ms; Date.now() < end; await sleep(100)) if (await evaluate(expression)) return true;
   return false;
 }
-await send('Fetch.enable', { patterns: [{ urlPattern: 'http*://*' }] });
-await send('Runtime.enable');
-await send('Page.enable');
+const enable = async () => {
+  ws.onmessage = onMessage;
+  await send('Fetch.enable', { patterns: [{ urlPattern: 'http*://*' }] });
+  await send('Runtime.enable');
+  await send('Page.enable');
+};
+await enable();
 
 // ---- run
 const BUTTONS = `[...document.querySelectorAll('#boj-panel-buttons > button')]`;
@@ -186,6 +213,39 @@ for (const [i, c] of cases.entries()) {
       failed++;
       if (c.expect) console.log(`    기대: /${c.expect.source}/`);
       console.log(result.split('\n').filter((l) => l.trim()).slice(0, 40).map((l) => `    ${l}`).join('\n'));
+    }
+  }
+}
+
+// ---- runtimes stay loaded: run, wait for the spares to load, run again; the second run
+// must be quick and must never show the "loading" message.
+if (warmFiles.length) {
+  await send('Page.navigate', { url: 'https://www.acmicpc.net/submit/998' });
+  await until(`document.querySelector('#boj-problem-panel h2') && ${BUTTONS}.length`, 30000);
+  await sleep(500);
+  await evaluate(`window.sawLoading = false; new MutationObserver(() => {
+    if (/불러오는 중/.test(${RESULT}.innerText)) window.sawLoading = ${RESULT}.innerText.slice(0, 80);
+  }).observe(document.body, { childList: true, subtree: true, characterData: true })`);
+  for (const file of warmFiles) {
+    const solution = { file, code: readFileSync(join(WARM_DIR, file), 'utf8') };
+    total++;
+    const first = await run(solution);
+    await sleep(8000); // spares load in the background
+    await evaluate('window.sawLoading = false');
+    const times = [];
+    for (let i = 0; i < 2; i++) {
+      const started = Date.now();
+      await run(solution);
+      times.push(Date.now() - started);
+      await sleep(8000);
+    }
+    const sawLoading = await evaluate('window.sawLoading');
+    const correct = (await evaluate(`${RESULT}.innerText`)).includes('예제 2개 중 2개 맞음');
+    const ok = !sawLoading && correct && first.includes('예제 2개 중 2개 맞음');
+    console.log(`${ok ? '✓' : '✗'} warm/${file} (다시 실행: ${times.map((t) => `${(t / 1000).toFixed(1)}s`).join(', ')})`);
+    if (!ok) {
+      failed++;
+      console.log(!first.includes('예제 2개 중 2개 맞음') ? `    첫 실행 실패: ${first.slice(0, 120)}` : correct ? `    다시 실행할 때 "실행 환경을 불러오는 중" 메시지가 떴음: ${sawLoading}` : '    예제를 맞히지 못함');
     }
   }
 }
@@ -295,6 +355,76 @@ if (editorTests.length) {
       failed++;
       console.log(`    ${problem}`);
     }
+  }
+}
+
+// ---- 문제집 window: the group's workbook names only, without reading the workbooks themselves
+if (workbookTest) {
+  total++;
+  let problem = null;
+  try {
+    await send('Page.navigate', { url: 'https://www.acmicpc.net/group/workbook/7' }); // registers the group
+    const TOGGLE = `[...document.querySelectorAll('button')].find((b) => b.textContent.includes('문제집'))`;
+    if (!await until(TOGGLE, 15000)) throw new Error('📚 문제집 버튼이 없음');
+    await sleep(300);
+    requested.length = 0;
+    await evaluate(`${TOGGLE}.click()`);
+    const LINKS = `[...document.querySelectorAll('a[href*="/group/workbook/view/"]')].filter((a) => !a.closest('table'))`;
+    if (!await until(`${LINKS}.length === 2`, 15000)) throw new Error('문제집 이름 2개가 창에 떠야 함');
+    const names = await evaluate(`${LINKS}.map((a) => a.textContent + ' ' + a.getAttribute('href')).join(' | ')`);
+    if (names !== '1주차 구현 /group/workbook/view/7/101 | 2주차 그래프 /group/workbook/view/7/102') throw new Error(`이름·링크가 다름: ${names}`);
+    if (!await evaluate(`document.body.innerText.includes('테스트 그룹')`)) throw new Error('그룹 이름이 떠야 함');
+    await sleep(1500);
+    if (requested.join() !== '/group/workbook/7') throw new Error(`그룹 목록 페이지만 요청해야 함: ${requested.join(', ')}`);
+  } catch (e) {
+    problem = e.message;
+  }
+  console.log(`${problem ? '✗' : '✓'} workbook/names`);
+  if (problem) {
+    failed++;
+    console.log(`    ${problem}`);
+  }
+}
+
+// ---- closing the last window lets go of the loaded runtimes; they load again when needed.
+// Last, because it closes the page the other tests use.
+if (cleanupTest) {
+  total++;
+  let problem = null;
+  const offscreenOpen = async () => (await targets()).some((t) => t.url.includes('/src/offscreen/offscreen.html'));
+  const waitFor = async (check, ms) => {
+    for (const end = Date.now() + ms; Date.now() < end; await sleep(200)) if (await check()) return true;
+    return false;
+  };
+  const solution = { file: 'main.py', code: readFileSync(join(WARM_DIR, 'main.py'), 'utf8') };
+  const open = async () => {
+    await send('Page.navigate', { url: 'https://www.acmicpc.net/submit/998' });
+    await until(`document.querySelector('#boj-problem-panel h2') && ${BUTTONS}.length`, 30000);
+    await sleep(500);
+  };
+  try {
+    await open();
+    if (!(await run(solution)).includes('예제 2개 중 2개 맞음')) throw new Error('닫기 전 실행 실패');
+    if (!await offscreenOpen()) throw new Error('실행 뒤에는 실행 환경(오프스크린 문서)이 떠 있어야 함');
+    // Close every window.
+    for (const t of (await targets()).filter((x) => x.type === 'page')) await fetch(`http://127.0.0.1:${port}/json/close/${t.id}`);
+    if (!await waitFor(async () => !await offscreenOpen(), 10000)) throw new Error('창을 모두 닫았는데 실행 환경이 남아 있음');
+    // A new window: everything works again.
+    const page = await (await fetch(`http://127.0.0.1:${port}/json/new?about:blank`, { method: 'PUT' })).json();
+    ws = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((resolve) => { ws.onopen = resolve; });
+    await enable();
+    await open();
+    const again = await run(solution);
+    if (!again.includes('예제 2개 중 2개 맞음')) throw new Error(`다시 연 창에서 실행 실패: ${again.slice(0, 120)}`);
+    if (!await offscreenOpen()) throw new Error('다시 실행하면 실행 환경이 다시 떠야 함');
+  } catch (e) {
+    problem = e.message;
+  }
+  console.log(`${problem ? '✗' : '✓'} cleanup/windows-closed`);
+  if (problem) {
+    failed++;
+    console.log(`    ${problem}`);
   }
 }
 console.log(`\n${total - failed} / ${total} 통과`);

@@ -1,6 +1,7 @@
 // Runs one Python program with the given stdin, on Pyodide (CPython built for
 // WebAssembly, in vendor/pyodide). Started fresh for every run, like run-worker.js, so the
-// page can terminate() it on timeout.
+// page can terminate() it on timeout. Python starts loading as soon as the Worker starts,
+// before its one request comes: the page keeps spare Workers ready (runner.js).
 //   op 'check' -> syntax check only: { ok, output }
 //   op 'run'   -> { started } once Python is loaded, output chunks while it runs, then the
 //                 result ({ compileError } instead when the code doesn't parse)
@@ -8,6 +9,9 @@ import { loadPyodide } from '../../vendor/pyodide/pyodide.mjs';
 
 const LIMIT = 1024 * 1024; // per stream; beyond this output is dropped and marked truncated
 const FILE = 'Main.py';
+
+const loading = loadPyodide({ indexURL: new URL('../../vendor/pyodide/', import.meta.url).href });
+loading.catch(() => {}); // reported when the request comes
 
 // Python side: check() and run() return JSON.
 const HARNESS = `
@@ -91,7 +95,7 @@ self.onmessage = async ({ data: { op, code, input = '' } }) => {
 
   let harness;
   try {
-    const pyodide = await loadPyodide({ indexURL: new URL('../../vendor/pyodide/', import.meta.url).href });
+    const pyodide = await loading;
     const stdin = new TextEncoder().encode(input);
     let pos = 0;
     pyodide.setStdin({

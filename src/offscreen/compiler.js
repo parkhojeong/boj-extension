@@ -1,9 +1,8 @@
-// The clang Worker (clang-worker.js): started on demand, one shared instance.
-// It holds a lot of memory once loaded, so it is dropped after some idle minutes (not too
-// few: code completion gets slow again each time, see clang-worker.js).
-const IDLE_MS = 10 * 60 * 1000;
+// The clang Worker (clang-worker.js): started on demand, one shared instance, then kept
+// for as long as the offscreen document lives, so only the very first request waits for
+// clang to load.
 let worker = null;
-let idleTimer = null;
+let answered = false; // the Worker has clang loaded (it has answered a request)
 let nextId = 0;
 const pending = new Map();
 
@@ -11,6 +10,7 @@ function getWorker() {
   if (!worker) {
     worker = new Worker(new URL('./clang-worker.js', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
+      answered = true;
       pending.get(data.id)?.(data);
       pending.delete(data.id);
     };
@@ -19,6 +19,7 @@ function getWorker() {
       pending.clear();
       worker?.terminate();
       worker = null;
+      answered = false;
     };
   }
   return worker;
@@ -27,15 +28,12 @@ function getWorker() {
 // op: 'check' | 'complete' | 'compile' (see clang-worker.js); request: its fields
 // ({ code, cxx, std, ... }). Never rejects.
 export function callClang(op, { code, cxx, std, line, col, prefix, member }) {
-  clearTimeout(idleTimer);
   return new Promise((resolve) => {
     const id = nextId++;
-    pending.set(id, (result) => {
-      resolve(result);
-      if (pending.size === 0) {
-        idleTimer = setTimeout(() => { worker?.terminate(); worker = null; }, IDLE_MS);
-      }
-    });
+    pending.set(id, resolve);
     getWorker().postMessage({ id, op, code, cxx, std, line, col, prefix, member });
   });
 }
+
+// Whether a request would be answered without loading clang first.
+export const clangWarm = () => answered;

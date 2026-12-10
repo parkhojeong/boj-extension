@@ -1,6 +1,8 @@
 // Compiles a Java program to WebAssembly: javac and TeaVM, both inside one wasm module
 // (vendor/teavm). One compilation per Worker: reusing the compiler module for several
-// builds makes it crash, so the page starts a fresh Worker each time.
+// builds makes it crash, so the page starts a fresh Worker each time. The compiler starts
+// loading as soon as the Worker starts, before its one request comes: the page keeps a
+// spare Worker ready (runner.js).
 //   { code } -> { ok, output, wasm? }   output: "Main.java:L:C: error: ..." lines
 import { load } from '../../vendor/teavm/teavm-runtime.js';
 import { rewriteJava } from './java-rewrite.js';
@@ -12,14 +14,17 @@ const SUPPORT = ['BojIO', 'BojMain', 'BojFormat', 'Scanner', 'InputStreamReader'
 const bytes = async (url) => new Int8Array(await (await fetch(url)).arrayBuffer());
 const text = async (url) => (await fetch(url)).text();
 
+const loading = Promise.all([
+  load(new URL('compiler.wasm', TEAVM).href),
+  bytes(new URL('compile-classlib-teavm.bin', TEAVM)),
+  bytes(new URL('runtime-classlib-teavm.bin', TEAVM)),
+  ...SUPPORT.map((name) => text(new URL(`./java/${name}.java`, import.meta.url))),
+]);
+loading.catch(() => {}); // reported when the request comes
+
 self.onmessage = async ({ data: { code } }) => {
   try {
-    const [teavm, sdk, classlib, ...support] = await Promise.all([
-      load(new URL('compiler.wasm', TEAVM).href),
-      bytes(new URL('compile-classlib-teavm.bin', TEAVM)),
-      bytes(new URL('runtime-classlib-teavm.bin', TEAVM)),
-      ...SUPPORT.map((name) => text(new URL(`./java/${name}.java`, import.meta.url))),
-    ]);
+    const [teavm, sdk, classlib, ...support] = await loading;
     const compiler = teavm.exports.createCompiler();
     compiler.setSdk(sdk);
     compiler.setTeaVMClasslib(classlib);

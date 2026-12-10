@@ -22,8 +22,12 @@ BOJ.codeJob = (() => {
     const label = BOJ.toolbar.getLabel(button);
     for (const b of buttons) b.disabled = true;
     BOJ.toolbar.setLabel(button, busyText);
+    // The wait message says "loading" only when the runtime really has to load first.
+    let warm = false;
+    chrome.runtime.sendMessage({ type: 'runtime-status', runtime: lang.runtime })
+      .then((status) => { warm = !!status?.warm; }, () => {});
     const slow = setTimeout(() => {
-      show([text('실행 환경을 불러오는 중입니다… (처음 한 번은 몇 초 걸려요)')]);
+      show([text(warm ? busyText : '실행 환경을 불러오는 중입니다… (처음 한 번은 몇 초 걸려요)')]);
     }, 800);
     const started = performance.now();
     const request = (type, extra) => chrome.runtime.sendMessage({
