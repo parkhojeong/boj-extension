@@ -60,10 +60,11 @@ const cases = readdirSync(CASES, { withFileTypes: true }).filter((d) => d.isDire
 // warm/<file>: after the first run of a language, later runs must not load its runtime again.
 const warmFiles = ['main.cpp', 'main.py', 'Main.java'].filter((f) => `warm/${f}`.includes(filter));
 const workbookTest = 'workbook/names'.includes(filter);
+const shortcutTest = 'workbook/shortcut'.includes(filter);
 const cleanupTest = 'cleanup/windows-closed'.includes(filter);
 const completions = COMPLETIONS.filter((c) => `completion/${c.name}`.includes(filter));
 const editorTests = EDITOR.filter((t) => `editor/${t.name}`.includes(filter));
-if (!cases.length && !completions.length && !editorTests.length && !warmFiles.length && !workbookTest && !cleanupTest) {
+if (!cases.length && !completions.length && !editorTests.length && !warmFiles.length && !workbookTest && !shortcutTest && !cleanupTest) {
   console.error(`"${filter}"에 맞는 테스트가 없습니다.`);
   process.exit(1);
 }
@@ -99,10 +100,16 @@ const GROUP_PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>그�
 <div class="container"><div class="page-header"><h1>테스트 그룹</h1></div>
 <table><tr><td><a href="/group/workbook/view/7/101">1주차 구현</a></td></tr>
 <tr><td><a href="/group/workbook/view/7/102">2주차 그래프</a></td></tr></table></div></body></html>`;
+// A public workbook's page (the heading as BOJ writes it), for the workbook/shortcut test.
+const WORKBOOK_PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>문제집: 삼성 기출 (baekjoon)</title></head><body>
+<div class="container"><div class="page-header"><h1><span>삼성 기출</span><span class="problem-label"></span></h1></div>
+<table><tr><td>13460</td><td><a href="/problem/13460">구슬 탈출 2</a></td></tr></table></div></body></html>`;
 const requested = []; // paths of the fake BOJ pages asked for
 function page(url) {
   requested.push(new URL(url).pathname);
   if (new URL(url).pathname === '/group/workbook/7') return GROUP_PAGE;
+  if (new URL(url).pathname === '/workbook/view/1152') return WORKBOOK_PAGE;
+  if (new URL(url).pathname === '/workbook/top') return '<!doctype html><html><body><h1>문제집</h1></body></html>';
   const m = /^\/(submit|problem)\/(\d+)$/.exec(new URL(url).pathname);
   const c = m && (cases[m[2] - 1000] ?? (m[2] === '999' ? { name: 'completion', examples: [] } : m[2] === '998' ? WARM_CASE : null));
   return c ? (m[1] === 'submit' ? SUBMIT : problemPage(c)) : null;
@@ -380,6 +387,44 @@ if (workbookTest) {
     problem = e.message;
   }
   console.log(`${problem ? '✗' : '✓'} workbook/names`);
+  if (problem) {
+    failed++;
+    console.log(`    ${problem}`);
+  }
+}
+
+// ---- 문제집 window: a workbook's own page can be kept as a shortcut, apart from the groups
+if (shortcutTest) {
+  total++;
+  let problem = null;
+  const TOGGLE = `[...document.querySelectorAll('button')].find((b) => b.textContent.includes('📚'))`;
+  const button = (text) => `[...document.querySelectorAll('button')].find((b) => b.textContent.includes(${JSON.stringify(text)}))`;
+  const SHORTCUTS = `[...document.querySelectorAll('a[href="/workbook/view/1152"]')].map((a) => a.textContent).join()`;
+  const openWindow = async (url) => {
+    await send('Page.navigate', { url });
+    if (!await until(TOGGLE, 15000)) throw new Error('📚 문제집 버튼이 없음');
+    await sleep(300);
+    await evaluate(`${TOGGLE}.click()`);
+    if (!await until(`document.body.innerText.includes('바로가기')`, 5000)) throw new Error('바로가기 구역이 없음');
+  };
+  try {
+    await openWindow('https://www.acmicpc.net/workbook/view/1152');
+    if (await evaluate(SHORTCUTS)) throw new Error('추가하기 전에는 바로가기가 없어야 함');
+    requested.length = 0;
+    await evaluate(`${button('＋ 이 문제집 추가: 삼성 기출')}.click()`);
+    if (!await until(`${SHORTCUTS} === '삼성 기출'`, 5000)) throw new Error(`추가하면 이름이 떠야 함: ${await evaluate(SHORTCUTS)}`);
+    if (!await until(`!!${button('✓ 추가됨')}`, 5000)) throw new Error('추가한 뒤에는 "추가됨"으로 바뀌어야 함');
+    if (requested.length) throw new Error(`추가할 때 BOJ에 요청하면 안 됨: ${requested.join(', ')}`);
+    // Another page: the shortcut is listed, and there is nothing to add here.
+    await openWindow('https://www.acmicpc.net/workbook/top');
+    if (await evaluate(SHORTCUTS) !== '삼성 기출') throw new Error('다른 페이지에서도 바로가기가 떠야 함');
+    if (await evaluate(`!!${button('이 문제집 추가')}`)) throw new Error('문제집 페이지가 아니면 추가 버튼이 없어야 함');
+    await evaluate(`${button('✕')}.click()`);
+    if (!await until(`${SHORTCUTS} === ''`, 5000)) throw new Error('✕로 빠져야 함');
+  } catch (e) {
+    problem = e.message;
+  }
+  console.log(`${problem ? '✗' : '✓'} workbook/shortcut`);
   if (problem) {
     failed++;
     console.log(`    ${problem}`);

@@ -4,6 +4,7 @@
 // used by the workbook modules:
 //   "groups"     = { [gid]: { gid, name, addedAt } }                          (groups.js)
 //   "groupCache" = { [gid]: { at, workbooks: [{ href, title }], groupName } } (sources.js)
+//   "shortcuts"  = { [href]: { href, title, addedAt } }                     (shortcuts.js)
 //   "collapsed"  = { [section key]: true }                                    (widgets.js)
 BOJ.workbook = (() => {
   // Opening the window can need several pages at once (one per group). BOJ answers

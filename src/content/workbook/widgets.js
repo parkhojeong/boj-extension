@@ -10,12 +10,12 @@ BOJ.workbook.widgets = (() => {
     color: '#0076c0', fontSize: '13px', padding: '0 4px', textDecoration: 'none', flex: 'none',
   }, { href, textContent: '↗', title });
 
-  // A workbook: its name, linking to its page.
-  const linkRow = (href, title) => {
-    const r = el('div', { display: 'flex', padding: '3px 0' });
+  // A workbook: its name, linking to its page; actions (buttons) go on the right.
+  const linkRow = (href, title, ...actions) => {
+    const r = el('div', { display: 'flex', alignItems: 'center', padding: '3px 0' });
     r.append(el('a', {
       flex: '1', minWidth: '0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', color: '#0076c0',
-    }, { href, textContent: title, title }));
+    }, { href, textContent: title, title }), ...actions);
     return r;
   };
 

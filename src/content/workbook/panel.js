@@ -1,8 +1,9 @@
-// 📚 button and window: one foldable section per group, listing its workbooks' names.
+// 📚 button and window: the workbooks kept as shortcuts, then one foldable section per
+// group listing its workbooks' names.
 // On the submit page the button joins the toolbar row; elsewhere it floats bottom-right.
 (() => {
   const { el, BUTTON_STYLE, ago } = BOJ.dom;
-  const { groups, sources } = BOJ.workbook;
+  const { groups, sources, shortcuts } = BOJ.workbook;
   const { note, openLink, linkRow, smallButton, section, loadCollapsed } = BOJ.workbook.widgets;
 
   const toggle = el('button', BUTTON_STYLE, { textContent: '📚 문제집', title: '그룹 문제집 보기' });
@@ -59,10 +60,35 @@
     return sec;
   }
 
+  // ⭐ 바로가기: workbooks added by hand. On a workbook's own page, a button adds (or
+  // removes) that workbook.
+  async function shortcutSection() {
+    const [list, here] = [await shortcuts.list(), shortcuts.current()];
+    const sec = section('shortcuts', '⭐ 바로가기', []);
+    if (here) {
+      const added = await shortcuts.has(here.href);
+      sec.content.append(el('button', {
+        display: 'block', width: '100%', margin: '2px 0 6px', padding: '5px 8px', cursor: 'pointer', textAlign: 'left',
+        border: '1px dashed #999', borderRadius: '4px', background: 'none', color: added ? '#888' : '#0076c0',
+        whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+      }, {
+        type: 'button',
+        textContent: added ? `✓ 추가됨: ${here.title} (눌러서 빼기)` : `＋ 이 문제집 추가: ${here.title}`,
+        onclick: () => (added ? shortcuts.remove(here.href) : shortcuts.add(here)).then(() => render()),
+      }));
+    }
+    sec.content.append(...(list.length
+      ? list.map((w) => linkRow(w.href, w.title,
+        smallButton('✕', '바로가기에서 빼기', () => shortcuts.remove(w.href).then(() => render()))))
+      : here ? [] : [note('문제집 페이지(/workbook/view/…)에서 이 창을 열면 바로가기로 추가할 수 있어요.')]));
+    return sec;
+  }
+
   async function render() {
     const groupList = await groups.list();
     await loadCollapsed();
-    const nodes = [];
+    const starred = await shortcutSection();
+    const nodes = [starred.head, starred.content];
     if (!groupList.length) {
       const empty = section('groups-empty', '👥 그룹', []);
       empty.content.append(note('그룹 페이지에 들어가면 자동으로 추가돼요. 아래에서 번호로 추가할 수도 있어요.'));

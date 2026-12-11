@@ -41,6 +41,7 @@ src/
       autocomplete.js          자동완성 요청 전달 (C / C++ / Java / Python), 켬/끔 버튼
     workbook/                문제집 창 (모든 페이지): 그룹별 문제집 이름 목록
       store.js, groups.js      저장소, 그룹 목록
+      shortcuts.js             직접 추가한 문제집 바로가기
       sources.js               그룹의 문제집 목록 페이지 읽기
       widgets.js, panel.js     화면
   page/                      페이지 월드(MAIN)에서 도는 스크립트

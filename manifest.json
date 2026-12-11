@@ -97,6 +97,7 @@
       "js": [
         "src/content/workbook/store.js",
         "src/content/workbook/groups.js",
+        "src/content/workbook/shortcuts.js",
         "src/content/workbook/sources.js",
         "src/content/workbook/widgets.js",
         "src/content/workbook/panel.js"
